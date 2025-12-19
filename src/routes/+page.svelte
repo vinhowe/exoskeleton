@@ -404,7 +404,7 @@
 						<div class="w-10 shrink-0"></div>
 						{#each store.viewDays as day}
 							<div
-								class="flex-1 text-center py-1 text-[10px] text-neutral-400 border-l border-neutral-800 first:border-l-0"
+								class="flex-1 min-w-0 text-center py-1 text-[10px] text-neutral-400 border-l border-neutral-800 first:border-l-0"
 							>
 								{formatDayHeader(day)}
 							</div>
@@ -419,7 +419,7 @@
 						{#each store.viewDays as day}
 							{@const dayTasks = getFloatingTasksForDay(day)}
 							<div
-								class="flex-1 border-l border-neutral-800/50 first:border-l-0 px-1 py-1 space-y-1"
+								class="flex-1 min-w-0 border-l border-neutral-800/50 first:border-l-0 px-1 py-1 space-y-1"
 							>
 								{#if dayTasks.active.length === 0 && dayTasks.done.length === 0}
 									<p class="text-[10px] text-neutral-600">No tasks</p>
@@ -441,7 +441,7 @@
 											class="w-1.5 h-1.5 rounded-sm shrink-0"
 											style={`background: ${color};`}
 										></div>
-										<span class="flex-1 truncate">{task.title}</span>
+										<span class="flex-1 min-w-0 truncate">{task.title}</span>
 										<button
 											class="p-0.5 hover:bg-neutral-700 rounded transition-colors"
 											onclick={(e) => {
@@ -470,7 +470,7 @@
 											class="w-1.5 h-1.5 rounded-sm shrink-0 opacity-50"
 											style={`background: ${color};`}
 										></div>
-										<span class="flex-1 truncate line-through"
+										<span class="flex-1 min-w-0 truncate line-through"
 											>{task.title}</span
 										>
 										<button
