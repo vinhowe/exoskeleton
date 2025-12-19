@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+body {
+	background-color: black;
+}
+
+/* Custom animations */
+@keyframes pulse-subtle {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.6;
+	}
+}
+
+.animate-pulse-subtle {
+	animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Legacy styles for directive-toy page */
+/* .app-shell {
+	max-width: 900px;
+	margin: 0 auto;
+	padding: 32px 20px 48px;
+}
+
+.toolbar {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 16px;
+}
+
+.card {
+	background: #fff;
+	border: 1px solid #e2e8f0;
+	border-radius: 12px;
+	box-shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+	padding: 12px 12px 10px;
+}
+
+.card-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: 14px;
+	font-weight: 600;
+	color: #0f172a;
+}
+
+.meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.pill {
+	padding: 4px 8px;
+	border-radius: 8px;
+	background: #f1f5f9;
+	color: #0f172a;
+	font-weight: 600;
+	font-size: 12px;
+}
+
+.textarea {
+	width: 100%;
+	min-height: 180px;
+	margin-top: 10px;
+	padding: 12px;
+	border-radius: 10px;
+	border: 1px solid #e2e8f0;
+	font-family: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono",
+		"Courier New", monospace;
+	font-size: 13px;
+	background: #f8fafc;
+}
+
+.controls {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 10px;
+}
+
+.btn {
+	border: none;
+	border-radius: 8px;
+	padding: 8px 12px;
+	font-weight: 700;
+	color: #0f172a;
+	background: #e2e8f0;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.btn.primary {
+	background: linear-gradient(120deg, #2563eb, #22d3ee);
+	color: white;
+}
+
+.btn.danger {
+	background: #fee2e2;
+	color: #991b1b;
+}
+
+.plus-row {
+	display: flex;
+	justify-content: center;
+	padding: 10px 0;
+}
+
+.plus-button {
+	background: transparent;
+	border: 1px dashed #cbd5e1;
+	padding: 8px;
+	border-radius: 999px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: #0f172a;
+}
+
+.error {
+	color: #b91c1c;
+	font-size: 13px;
+	margin-top: 6px;
+} */
