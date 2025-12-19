@@ -24,13 +24,22 @@ type BlockTimeStatus = {
 
 export function createTimelineStore() {
 	const DEFAULT_TASK_DURATION_MINUTES = 30;
+	const VIEW_MODE_STORAGE_KEY = "exoskeleton:viewMode";
 	// Helpers
 	const dayToLocalDate = (day: string) => new Date(`${day}T00:00:00`);
+	const isViewMode = (v: unknown): v is ViewMode =>
+		v === "day" || v === "week" || v === "tenday";
 
 	// View state
 	let viewMode = $state<ViewMode>("week");
 	let viewAnchor = $state(new Date().toISOString().slice(0, 10));
 	let snapMinutes = $state<SnapMinutes>(5);
+
+	// Persisted view mode (client only)
+	if (typeof window !== "undefined") {
+		const saved = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+		if (isViewMode(saved)) viewMode = saved;
+	}
 
 	// Live clock to keep "now" in sync
 	let nowMs = $state(Date.now());
@@ -175,6 +184,9 @@ export function createTimelineStore() {
 
 	function setViewMode(mode: ViewMode) {
 		viewMode = mode;
+		if (typeof window !== "undefined") {
+			window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, mode);
+		}
 	}
 
 	async function setSnapMinutes(minutes: SnapMinutes) {
