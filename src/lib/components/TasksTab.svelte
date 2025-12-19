@@ -2,6 +2,7 @@
 	import { tick } from "svelte";
 	import type { Task } from "$lib/types";
 	import { getTaskColor } from "$lib/utils/colors";
+	import { formatDayHeader } from "$lib/utils/dateFormat";
 	import { Check, Trash2, Undo2 } from "@lucide/svelte";
 
 	type SelectableItem =
@@ -93,8 +94,7 @@
 			});
 		}
 		if (task.dueDay) {
-			const d = new Date(task.dueDay);
-			return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+			return formatDayHeader(task.dueDay);
 		}
 		return "No date";
 	}

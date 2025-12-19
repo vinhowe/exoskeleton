@@ -28,6 +28,7 @@
 	import TimelineHeader from "$lib/components/TimelineHeader.svelte";
 	import TasksTab from "$lib/components/TasksTab.svelte";
 	import { getTaskColor } from "$lib/utils/colors";
+	import { formatDayHeader } from "$lib/utils/dateFormat";
 	import {
 		MousePointer2,
 		Scissors,
@@ -260,12 +261,6 @@
 		await store.updateRecordedBlock(id, {
 			name: trimmed === "" ? null : trimmed,
 		});
-	}
-
-	// Format helpers
-	function formatDayHeader(day: string): string {
-		const date = new Date(day);
-		return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 	}
 
 	function getFloatingTasksForDay(day: string) {

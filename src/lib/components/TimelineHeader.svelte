@@ -2,6 +2,7 @@
 	import { tick } from "svelte";
 	import type { Task, TimeBlockRecord } from "$lib/types";
 	import { getTaskColor } from "$lib/utils/colors";
+	import { formatDayHeader } from "$lib/utils/dateFormat";
 	import {
 		Play,
 		Square,
@@ -96,11 +97,6 @@
 	function cancelEditing() {
 		if (activeRecording) nameDraft = activeRecording.name ?? "";
 		isEditingName = false;
-	}
-
-	function formatDayHeader(day: string): string {
-		const date = new Date(day);
-		return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 	}
 
 	function formatElapsed(ms: number): string {
