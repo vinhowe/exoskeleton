@@ -15,5 +15,6 @@
 		{@render navLink("/experiments", "Experiments")}
 		{@render navLink("/checkin", "Check-in")}
 		{@render navLink("/iteration-review", "Iteration review")}
+		{@render navLink("/data", "Data")}
 	</div>
 </nav>

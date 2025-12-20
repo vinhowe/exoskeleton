@@ -139,6 +139,11 @@ async function runMigrations(sqlocal: SQLocalDrizzle): Promise<void> {
 export type DbClient = {
 	db: SqliteRemoteDatabase;
 	transaction: SQLocalDrizzle["transaction"];
+	/**
+	 * Low-level SQLocal handle for operations like DB file import/export.
+	 * Prefer using `db` + `transaction` for normal app queries.
+	 */
+	sqlocal: SQLocalDrizzle;
 };
 
 export async function getDbClient(
@@ -149,12 +154,14 @@ export async function getDbClient(
 		return {
 			db: cached.db,
 			transaction: cached.sqlocal.transaction.bind(cached.sqlocal),
+			sqlocal: cached.sqlocal,
 		};
 	const entry = await bootstrap(name);
 	dbCache.set(name, entry);
 	return {
 		db: entry.db,
 		transaction: entry.sqlocal.transaction.bind(entry.sqlocal),
+		sqlocal: entry.sqlocal,
 	};
 }
 
@@ -168,6 +175,20 @@ export async function getDb(
 
 export async function resetDb(name = "database.sqlite3"): Promise<void> {
 	dbCache.delete(name);
+}
+
+/**
+ * Returns the underlying SQLocal instance for low-level operations like
+ * export/import of the DB file.
+ */
+export async function getSqlocal(
+	name = "database.sqlite3"
+): Promise<SQLocalDrizzle> {
+	const cached = dbCache.get(name);
+	if (cached) return cached.sqlocal;
+	const entry = await bootstrap(name);
+	dbCache.set(name, entry);
+	return entry.sqlocal;
 }
 
 export const tables = {
