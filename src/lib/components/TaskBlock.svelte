@@ -2,6 +2,7 @@
 	import type { Task } from "$lib/types";
 	import { msToPixels, formatTime } from "$lib/utils/scheduleConfig";
 	import { getTaskColor, hexToRgba } from "$lib/utils/colors";
+	import { formatDayHeader } from "$lib/utils/dateFormat";
 	import { Check, Play, Undo2 } from "@lucide/svelte";
 
 	type Props = {

@@ -11,6 +11,7 @@
 		formatDuration,
 		msToDay,
 	} from "$lib/utils/scheduleConfig";
+	import { formatDayHeader } from "$lib/utils/dateFormat";
 	import { getTaskColor } from "$lib/utils/colors";
 	import { Play, X, Trash2, Check, Undo2 } from "@lucide/svelte";
 
@@ -113,6 +114,25 @@
 		return selection.some((s) => s.type === item.type && s.id === item.id);
 	}
 
+	function formatDueLabel(task: Task): string | null {
+		// Keep compact + non-truncating (shown in a right-side "fixed" slot).
+		if (!task.dueDay && task.dueTime === null) return null;
+		if (task.dueTime !== null) {
+			const d = new Date(task.dueTime);
+			const md = d.toLocaleDateString("en-US", {
+				month: "short",
+				day: "numeric",
+			});
+			const tm = d.toLocaleTimeString("en-US", {
+				hour: "numeric",
+				minute: "2-digit",
+			});
+			return `${md} ${tm}`;
+		}
+		if (task.dueDay) return formatDayHeader(task.dueDay);
+		return null;
+	}
+
 	function getTaskForBlock(taskId: string | null): Task | null {
 		if (!taskId) return null;
 		return tasks.find((t) => t.id === taskId) ?? null;
@@ -182,6 +202,7 @@
 					{#each activeTasks as task (task.id)}
 						{@const color = getTaskColor(task.id)}
 						{@const selected = isSelected({ type: "task", id: task.id })}
+						{@const dueLabel = formatDueLabel(task)}
 						<div
 							role="button"
 							tabindex="0"
@@ -202,10 +223,16 @@
 								style="background: {color}"
 							></div>
 							<span
-								class="text-[10px] flex-1 truncate {task.finishedAt
+								class="text-[10px] flex-1 min-w-0 truncate {task.finishedAt
 									? 'line-through text-neutral-500'
 									: ''}">{task.title}</span
 							>
+							{#if dueLabel}
+								<span
+									class="text-[10px] text-neutral-400 shrink-0 whitespace-nowrap"
+									>{dueLabel}</span
+								>
+							{/if}
 							<button
 								class="p-0.5 hover:bg-neutral-700 transition-colors shrink-0"
 								onclick={(e) => {
