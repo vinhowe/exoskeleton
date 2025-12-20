@@ -6,7 +6,11 @@ import type {
 	EfficiencyBlockRecord,
 	AppState,
 } from "$lib/types";
-import { clampToScheduleRange, dayEndMs, msToDay } from "$lib/utils/scheduleConfig";
+import {
+	clampToScheduleRange,
+	dayEndMs,
+	msToDay,
+} from "$lib/utils/scheduleConfig";
 
 // Types
 export type SelectableItem =
