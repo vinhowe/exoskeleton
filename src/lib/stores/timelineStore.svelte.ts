@@ -3,6 +3,7 @@ import type {
 	Task,
 	TimeBlockRecord,
 	PlannedBlockRecord,
+	EfficiencyBlockRecord,
 	AppState,
 } from "$lib/types";
 import { dayEndMs, msToDay } from "$lib/utils/scheduleConfig";
@@ -10,6 +11,7 @@ import { dayEndMs, msToDay } from "$lib/utils/scheduleConfig";
 // Types
 export type SelectableItem =
 	| { type: "planned"; id: string }
+	| { type: "efficiency"; id: string }
 	| { type: "recorded"; id: string }
 	| { type: "task"; id: string };
 
@@ -54,6 +56,7 @@ export function createTimelineStore() {
 	let tasks = $state<Task[]>([]);
 	let timeBlocks = $state<TimeBlockRecord[]>([]);
 	let plannedBlocks = $state<PlannedBlockRecord[]>([]);
+	let efficiencyBlocks = $state<EfficiencyBlockRecord[]>([]);
 	let activeRecording = $state<TimeBlockRecord | null>(null);
 	let appStateData = $state<AppState>({
 		lastRecordedTaskId: null,
@@ -100,6 +103,10 @@ export function createTimelineStore() {
 			if (editingItem.type === "task") return editingItem.id;
 			if (editingItem.type === "planned") {
 				const block = plannedBlocks.find((b) => b.id === editingItem.id);
+				return block?.taskId ?? null;
+			}
+			if (editingItem.type === "efficiency") {
+				const block = efficiencyBlocks.find((b) => b.id === editingItem.id);
 				return block?.taskId ?? null;
 			}
 			if (editingItem.type === "recorded") {
@@ -154,10 +161,11 @@ export function createTimelineStore() {
 		const startMs = 0;
 		const endMs = dayEndMs(viewDays[viewDays.length - 1]);
 
-		const [t, tb, pb, ar, as] = await Promise.all([
+		const [t, tb, pb, eb, ar, as] = await Promise.all([
 			dataLayer.getTasks(),
 			dataLayer.getTimeBlocks(startMs, endMs),
 			dataLayer.getPlannedBlocks(viewDays),
+			dataLayer.getEfficiencyBlocks(viewDays),
 			dataLayer.getActiveRecording(),
 			dataLayer.getAppState(),
 		]);
@@ -165,6 +173,7 @@ export function createTimelineStore() {
 		tasks = t;
 		timeBlocks = tb;
 		plannedBlocks = pb;
+		efficiencyBlocks = eb;
 		activeRecording = ar;
 		appStateData = as;
 		snapMinutes = as.snapMinutes === 15 ? 15 : 5;
@@ -355,6 +364,50 @@ export function createTimelineStore() {
 		await loadData();
 	}
 
+	async function createEfficiencyBlock(
+		day: string,
+		startAt: number,
+		endAt: number,
+		options?: { taskId?: string | null; targetPercent?: number }
+	) {
+		const id = crypto.randomUUID();
+		await dataLayer.createEfficiencyBlock({
+			id,
+			taskId: options?.taskId ?? null,
+			day,
+			startAt,
+			endAt,
+			targetPercent: options?.targetPercent ?? 80,
+		});
+		await loadData();
+		return id;
+	}
+
+	async function updateEfficiencyBlock(
+		id: string,
+		updates: {
+			day?: string;
+			startAt?: number;
+			endAt?: number;
+			task?: string | null;
+			targetPercent?: number;
+		}
+	) {
+		await dataLayer.updateEfficiencyBlock(id, {
+			taskId: updates.task,
+			day: updates.day,
+			startAt: updates.startAt,
+			endAt: updates.endAt,
+			targetPercent: updates.targetPercent,
+		});
+		await loadData();
+	}
+
+	async function deleteEfficiencyBlock(id: string) {
+		await dataLayer.deleteEfficiencyBlock(id);
+		await loadData();
+	}
+
 	async function deleteRecordedBlock(id: string) {
 		await dataLayer.deleteTimeBlock(id);
 		await loadData();
@@ -399,7 +452,10 @@ export function createTimelineStore() {
 	// Split (cut) a block into two blocks at `atMs`.
 	// `atMs` is expected to already be snapped (floored) by the caller.
 	async function splitItem(
-		item: { type: "planned"; id: string } | { type: "recorded"; id: string },
+		item:
+			| { type: "planned"; id: string }
+			| { type: "efficiency"; id: string }
+			| { type: "recorded"; id: string },
 		atMs: number
 	) {
 		if (item.type === "planned") {
@@ -421,6 +477,29 @@ export function createTimelineStore() {
 			selection = [
 				{ type: "planned", id: block.id },
 				{ type: "planned", id: newId },
+			];
+			return;
+		}
+
+		if (item.type === "efficiency") {
+			const block = efficiencyBlocks.find((b) => b.id === item.id);
+			if (!block) return;
+			if (atMs <= block.startAt || atMs >= block.endAt) return;
+
+			const newId = crypto.randomUUID();
+			await dataLayer.updateEfficiencyBlock(block.id, { endAt: atMs });
+			await dataLayer.createEfficiencyBlock({
+				id: newId,
+				taskId: block.taskId ?? null,
+				day: block.day,
+				startAt: atMs,
+				endAt: block.endAt,
+				targetPercent: block.targetPercent,
+			});
+			await loadData();
+			selection = [
+				{ type: "efficiency", id: block.id },
+				{ type: "efficiency", id: newId },
 			];
 			return;
 		}
@@ -478,6 +557,8 @@ export function createTimelineStore() {
 		for (const item of selection) {
 			if (item.type === "planned") {
 				await deletePlannedBlock(item.id);
+			} else if (item.type === "efficiency") {
+				await deleteEfficiencyBlock(item.id);
 			} else if (item.type === "recorded") {
 				await deleteRecordedBlock(item.id);
 			} else if (item.type === "task") {
@@ -679,6 +760,9 @@ export function createTimelineStore() {
 		get plannedBlocks() {
 			return plannedBlocks;
 		},
+		get efficiencyBlocks() {
+			return efficiencyBlocks;
+		},
 		get taskBlocks() {
 			return taskBlocks;
 		},
@@ -724,6 +808,9 @@ export function createTimelineStore() {
 		createPlannedBlock,
 		updatePlannedBlock,
 		deletePlannedBlock,
+		createEfficiencyBlock,
+		updateEfficiencyBlock,
+		deleteEfficiencyBlock,
 		deleteRecordedBlock,
 		createRecordedBlock,
 		updateRecordedBlock,

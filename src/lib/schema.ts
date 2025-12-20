@@ -61,6 +61,15 @@ export const plannedBlock = sqliteTable("planned_block", {
 	endAt: integer("end_at").notNull(),
 });
 
+export const efficiencyBlock = sqliteTable("efficiency_block", {
+	id: text("id").primaryKey(),
+	taskId: text("task_id").references(() => task.id),
+	day: text("day").notNull(),
+	startAt: integer("start_at").notNull(),
+	endAt: integer("end_at").notNull(),
+	targetPercent: integer("target_percent").notNull(),
+});
+
 export const note = sqliteTable("note", {
 	id: integer("id").primaryKey(),
 	forId: text("for_id"),
@@ -156,6 +165,13 @@ export const timeBlockRelations = relations(timeBlock, ({ one }) => ({
 export const plannedBlockRelations = relations(plannedBlock, ({ one }) => ({
 	task: one(task, {
 		fields: [plannedBlock.taskId],
+		references: [task.id],
+	}),
+}));
+
+export const efficiencyBlockRelations = relations(efficiencyBlock, ({ one }) => ({
+	task: one(task, {
+		fields: [efficiencyBlock.taskId],
 		references: [task.id],
 	}),
 }));

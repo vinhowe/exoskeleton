@@ -77,4 +77,10 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
 		name: "0011_add_task_due_time_back.sql",
 		sql: '-- 0011: Restore task due_time to support "task blocks" (duration ending at a target time)\n-- Note: fixed_duration remains removed; task blocks are always "end-anchored" using estimate.\n-- SQLite WASM builds can be finicky with ALTER TABLE ... ADD COLUMN; use a table rebuild instead.\n\nPRAGMA foreign_keys=off;\n\nCREATE TABLE `task_new2` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`title` text NOT NULL,\n\t`status` text NOT NULL,\n\t`created_at` integer NOT NULL,\n\t`archived_at` integer,\n\t`finished_at` integer,\n\t`due_day` text,\n\t`due_time` integer,\n\t`inbox_order` integer\n);\n\nINSERT INTO task_new2 (id, title, status, created_at, archived_at, finished_at, due_day, due_time, inbox_order)\nSELECT id, title, status, created_at, archived_at, finished_at, due_day, NULL AS due_time, inbox_order\nFROM task;\n\nDROP TABLE task;\nALTER TABLE task_new2 RENAME TO task;\n\nPRAGMA foreign_keys=on;',
 	},
+
+	// Version 12 → 13: 0012_add_efficiency_block.sql
+	{
+		name: "0012_add_efficiency_block.sql",
+		sql: "CREATE TABLE `efficiency_block` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`task_id` text,\n\t`day` text NOT NULL,\n\t`start_at` integer NOT NULL,\n\t`end_at` integer NOT NULL,\n\t`target_percent` integer NOT NULL,\n\tFOREIGN KEY (`task_id`) REFERENCES `task`(`id`) ON UPDATE no action ON DELETE no action\n);",
+	},
 ];

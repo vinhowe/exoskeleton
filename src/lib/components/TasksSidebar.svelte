@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { tick } from "svelte";
-	import type { Task, TimeBlockRecord, PlannedBlockRecord } from "$lib/types";
+	import type {
+		Task,
+		TimeBlockRecord,
+		PlannedBlockRecord,
+		EfficiencyBlockRecord,
+	} from "$lib/types";
 	import {
 		formatTime,
 		formatDuration,
@@ -11,6 +16,7 @@
 
 	type SelectableItem =
 		| { type: "planned"; id: string }
+		| { type: "efficiency"; id: string }
 		| { type: "recorded"; id: string }
 		| { type: "task"; id: string };
 
@@ -19,6 +25,7 @@
 		tasks: Task[];
 		timeBlocks: TimeBlockRecord[];
 		plannedBlocks: PlannedBlockRecord[];
+		efficiencyBlocks: EfficiencyBlockRecord[];
 		loading: boolean;
 		selection: SelectableItem[];
 		simulatedNow: number;
@@ -42,6 +49,11 @@
 			updates: { task?: string; title?: string | null },
 		) => Promise<void>;
 		ondeleteplannedblock: (id: string) => Promise<void>;
+		onupdateefficiencyblock: (
+			id: string,
+			updates: { task?: string | null; targetPercent?: number },
+		) => Promise<void>;
+		ondeleteefficiencyblock: (id: string) => Promise<void>;
 		onupdaterecordedblock: (
 			id: string,
 			updates: { task?: string | null; name?: string | null },
@@ -54,6 +66,7 @@
 		tasks,
 		timeBlocks,
 		plannedBlocks,
+		efficiencyBlocks,
 		loading,
 		selection,
 		simulatedNow,
@@ -68,6 +81,8 @@
 		ondeletetask,
 		onupdateplannedblock,
 		ondeleteplannedblock,
+		onupdateefficiencyblock,
+		ondeleteefficiencyblock,
 		onupdaterecordedblock,
 		onclearselection,
 	}: Props = $props();
@@ -455,6 +470,81 @@
 							<button
 								class="w-full p-1 text-[10px] flex items-center justify-center gap-1 bg-red-900/40 hover:bg-red-900/60 text-red-400 transition-colors"
 								onclick={() => ondeleteplannedblock(block.id)}
+							>
+								<Trash2 size={10} /> Delete
+							</button>
+						</div>
+					{/if}
+				{:else if editingItem.type === "efficiency"}
+					{@const block = efficiencyBlocks.find((b) => b.id === editingItem.id)}
+					{#if block}
+						<div class="space-y-2">
+							<div>
+								<label
+									for="efficiency-target-{block.id}"
+									class="text-[9px] text-neutral-500 uppercase block mb-0.5"
+									>Target (%)</label
+								>
+								<input
+									id="efficiency-target-{block.id}"
+									type="number"
+									min="1"
+									max="100"
+									inputmode="numeric"
+									class="w-full px-1.5 py-1 text-[10px] bg-neutral-800 border border-neutral-700 text-neutral-200 outline-none focus:border-neutral-500"
+									value={String(block.targetPercent)}
+									onchange={(e) => {
+										const raw = parseInt(
+											(e.target as HTMLInputElement).value,
+											10,
+										);
+										if (!Number.isFinite(raw)) return;
+										onupdateefficiencyblock(block.id, {
+											targetPercent: Math.max(1, Math.min(100, raw)),
+										});
+									}}
+								/>
+							</div>
+							<div>
+								<label
+									for="efficiency-task-{block.id}"
+									class="text-[9px] text-neutral-500 uppercase block mb-0.5"
+									>Task</label
+								>
+								<select
+									id="efficiency-task-{block.id}"
+									class="w-full px-1 py-1 text-[10px] bg-neutral-800 border border-neutral-700 text-neutral-200 outline-none"
+									value={block.taskId ?? ""}
+									onchange={(e) =>
+										onupdateefficiencyblock(block.id, {
+											task: (e.target as HTMLSelectElement).value || null,
+										})}
+								>
+									<option value="">Any task</option>
+									{#each tasks as t}
+										<option value={t.id}>{t.title}</option>
+									{/each}
+								</select>
+							</div>
+							<div>
+								<span class="text-[9px] text-neutral-500 uppercase block mb-0.5"
+									>Time</span
+								>
+								<p class="text-[10px]">
+									{formatTime(block.startAt)} – {formatTime(block.endAt)}
+								</p>
+							</div>
+							<div>
+								<span class="text-[9px] text-neutral-500 uppercase block mb-0.5"
+									>Duration</span
+								>
+								<p class="text-[10px]">
+									{formatDuration((block.endAt - block.startAt) / 60000)}
+								</p>
+							</div>
+							<button
+								class="w-full p-1 text-[10px] flex items-center justify-center gap-1 bg-red-900/40 hover:bg-red-900/60 text-red-400 transition-colors"
+								onclick={() => ondeleteefficiencyblock(block.id)}
 							>
 								<Trash2 size={10} /> Delete
 							</button>

@@ -7,6 +7,7 @@
 
 	type SelectableItem =
 		| { type: "planned"; id: string }
+		| { type: "efficiency"; id: string }
 		| { type: "recorded"; id: string }
 		| { type: "task"; id: string };
 

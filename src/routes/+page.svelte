@@ -22,6 +22,7 @@
 		boxesOverlap,
 	} from "$lib/ui/useTimelineInteractions";
 	import PlannedBlock from "$lib/components/PlannedBlock.svelte";
+	import EfficiencyBlock from "$lib/components/EfficiencyBlock.svelte";
 	import RecordedBlock from "$lib/components/RecordedBlock.svelte";
 	import TaskBlock from "$lib/components/TaskBlock.svelte";
 	import TasksSidebar from "$lib/components/TasksSidebar.svelte";
@@ -34,6 +35,7 @@
 		Scissors,
 		Clock,
 		CalendarClock,
+		Gauge,
 		ListChecks,
 		Check,
 		Undo2,
@@ -75,6 +77,26 @@
 				})
 			) {
 				preview.push({ type: "planned", id: block.id });
+			}
+		}
+
+		for (const block of store.efficiencyBlocks) {
+			const pos = getBlockPosition({ type: "efficiency", id: block.id });
+			const dayIndex = store.viewDays.indexOf(pos?.day ?? block.day);
+			if (dayIndex === -1) continue;
+			const blockLeft = dayIndex * colWidth;
+			const blockRight = (dayIndex + 1) * colWidth;
+			const blockTop = msToPixels(pos?.startAt ?? block.startAt);
+			const blockBottom = msToPixels(pos?.endAt ?? block.endAt);
+			if (
+				boxesOverlap(box, {
+					left: blockLeft,
+					right: blockRight,
+					top: blockTop,
+					bottom: blockBottom,
+				})
+			) {
+				preview.push({ type: "efficiency", id: block.id });
 			}
 		}
 
@@ -352,6 +374,20 @@
 				</button>
 				<button
 					class="h-7 px-2 inline-flex items-center gap-1 transition-colors outline-none {activeTool ===
+					'efficiency'
+						? 'bg-neutral-700 text-white'
+						: 'text-neutral-400 hover:text-white hover:bg-neutral-800'}"
+					onclick={() => (activeTool = "efficiency")}
+					title="Draw Efficiency Block (E)"
+				>
+					<Gauge size={14} />
+					<span
+						class="text-[9px] leading-none px-1 py-0.5 rounded bg-neutral-800 text-neutral-400"
+						>E</span
+					>
+				</button>
+				<button
+					class="h-7 px-2 inline-flex items-center gap-1 transition-colors outline-none {activeTool ===
 					'recorded'
 						? 'bg-neutral-700 text-white'
 						: 'text-neutral-400 hover:text-white hover:bg-neutral-800'}"
@@ -528,6 +564,47 @@
 										style="left: {(dayIndex / store.viewDays.length) *
 											100}%; width: {100 / store.viewDays.length}%"
 									>
+										<!-- Efficiency blocks -->
+										{#each store.efficiencyBlocks.filter((b) => {
+											const pos = getBlockPosition( { type: "efficiency", id: b.id }, );
+											return pos ? pos.day === day : b.day === day;
+										}) as block (block.id)}
+											<EfficiencyBlock
+												{block}
+												position={getBlockPosition({
+													type: "efficiency",
+													id: block.id,
+												})}
+												simulatedNow={store.simulatedNow}
+												timeBlocks={store.timeBlocks}
+												task={store.getTaskForBlock(block.taskId)}
+												selected={store.isSelected({
+													type: "efficiency",
+													id: block.id,
+												})}
+												previewing={isInPreview({
+													type: "efficiency",
+													id: block.id,
+												})}
+												onclick={(e) =>
+													handleBlockClick(e, {
+														type: "efficiency",
+														id: block.id,
+													})}
+												onmousedown={(e) =>
+													handleBlockMouseDown(e, {
+														type: "efficiency",
+														id: block.id,
+													})}
+												onresizestart={(e, edge) =>
+													handleResizeStart(
+														e,
+														{ type: "efficiency", id: block.id },
+														edge,
+													)}
+											/>
+										{/each}
+
 										<!-- Planned blocks -->
 										{#each store.plannedBlocks.filter((b) => {
 											const pos = getBlockPosition( { type: "planned", id: b.id }, );
@@ -749,6 +826,7 @@
 				tasks={store.tasks}
 				timeBlocks={store.timeBlocks}
 				plannedBlocks={store.plannedBlocks}
+				efficiencyBlocks={store.efficiencyBlocks}
 				loading={store.loading}
 				selection={store.selection}
 				simulatedNow={store.simulatedNow}
@@ -763,6 +841,8 @@
 				ondeletetask={store.deleteTask}
 				onupdateplannedblock={store.updatePlannedBlock}
 				ondeleteplannedblock={store.deletePlannedBlock}
+				onupdateefficiencyblock={store.updateEfficiencyBlock}
+				ondeleteefficiencyblock={store.deleteEfficiencyBlock}
 				onupdaterecordedblock={store.updateRecordedBlock}
 				onclearselection={store.clearSelection}
 			/>

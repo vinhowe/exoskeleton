@@ -6,6 +6,7 @@ import {
 	taskEstimate,
 	timeBlock,
 	plannedBlock,
+	efficiencyBlock,
 	event,
 	appState,
 	issue,
@@ -32,6 +33,7 @@ import type {
 	IssueStatus,
 	IterationReview,
 	PlannedBlockRecord,
+	EfficiencyBlockRecord,
 	Task,
 	TaskEstimate,
 	TimeBlockRecord,
@@ -323,6 +325,9 @@ class DataLayerImpl implements DataLayer {
 			await tx.query(
 				db.delete(plannedBlock).where(eq(plannedBlock.taskId, id))
 			);
+			await tx.query(
+				db.delete(efficiencyBlock).where(eq(efficiencyBlock.taskId, id))
+			);
 			await tx.query(db.delete(timeBlock).where(eq(timeBlock.taskId, id)));
 			await tx.query(
 				db.delete(taskEstimate).where(eq(taskEstimate.taskId, id))
@@ -577,6 +582,104 @@ class DataLayerImpl implements DataLayer {
 		await db.delete(plannedBlock).where(eq(plannedBlock.id, id));
 	}
 
+	async getEfficiencyBlocks(days: string[]): Promise<EfficiencyBlockRecord[]> {
+		if (days.length === 0) return [];
+		const { db } = await this.clientPromise;
+		const rows = await db
+			.select()
+			.from(efficiencyBlock)
+			.where(inArray(efficiencyBlock.day, days))
+			.orderBy(asc(efficiencyBlock.startAt));
+		return rows.map((r) => ({
+			id: r.id,
+			taskId: r.taskId ?? null,
+			day: r.day,
+			startAt: r.startAt,
+			endAt: r.endAt,
+			targetPercent: r.targetPercent,
+		}));
+	}
+
+	async createEfficiencyBlock(input: {
+		id: string;
+		taskId?: string | null;
+		day: string;
+		startAt: number;
+		endAt: number;
+		targetPercent: number;
+	}): Promise<void> {
+		const { db, transaction } = await this.clientPromise;
+		await transaction(async (tx) => {
+			const existing = await tx.query(
+				db
+					.select()
+					.from(efficiencyBlock)
+					.where(eq(efficiencyBlock.id, input.id))
+			);
+			if (existing.length) {
+				throw new Error(`Efficiency block ${input.id} already exists`);
+			}
+			if (input.taskId) {
+				await this.ensureTaskExists(tx, db, input.taskId);
+			}
+			const targetPercent = Math.max(1, Math.min(100, input.targetPercent));
+			await tx.query(
+				db.insert(efficiencyBlock).values({
+					id: input.id,
+					taskId: input.taskId ?? null,
+					day: input.day,
+					startAt: input.startAt,
+					endAt: input.endAt,
+					targetPercent,
+				})
+			);
+		});
+	}
+
+	async updateEfficiencyBlock(
+		id: string,
+		updates: {
+			taskId?: string | null;
+			day?: string;
+			startAt?: number;
+			endAt?: number;
+			targetPercent?: number;
+		}
+	): Promise<void> {
+		const { db, transaction } = await this.clientPromise;
+		await transaction(async (tx) => {
+			const [existing] = await tx.query(
+				db.select().from(efficiencyBlock).where(eq(efficiencyBlock.id, id))
+			);
+			if (!existing) throw new Error(`Efficiency block ${id} not found`);
+			if (updates.taskId !== undefined && updates.taskId !== null) {
+				await this.ensureTaskExists(tx, db, updates.taskId);
+			}
+			const next: Partial<typeof efficiencyBlock.$inferInsert> = {};
+			if (updates.taskId !== undefined) next.taskId = updates.taskId;
+			if (updates.day !== undefined) next.day = updates.day;
+			if (updates.startAt !== undefined) next.startAt = updates.startAt;
+			if (updates.endAt !== undefined) next.endAt = updates.endAt;
+			if (updates.targetPercent !== undefined) {
+				next.targetPercent = Math.max(1, Math.min(100, updates.targetPercent));
+			}
+			if (Object.keys(next).length === 0) return;
+			await tx.query(
+				db.update(efficiencyBlock).set(next).where(eq(efficiencyBlock.id, id))
+			);
+		});
+	}
+
+	async deleteEfficiencyBlock(id: string): Promise<void> {
+		const { db } = await this.clientPromise;
+		const [existing] = await db
+			.select({ id: efficiencyBlock.id })
+			.from(efficiencyBlock)
+			.where(eq(efficiencyBlock.id, id));
+		if (!existing) throw new Error(`Efficiency block ${id} not found`);
+		await db.delete(efficiencyBlock).where(eq(efficiencyBlock.id, id));
+	}
+
 	async getActiveRecording(): Promise<TimeBlockRecord | null> {
 		const { db } = await this.clientPromise;
 		const rows = await db
@@ -598,38 +701,12 @@ class DataLayerImpl implements DataLayer {
 
 	async getAppState(): Promise<AppState> {
 		const { db } = await this.clientPromise;
+		// Ensure the singleton row exists (race-safe on concurrent startup)
+		await db.insert(appState).values({ id: 1 }).onConflictDoNothing();
+
 		const rows = await db.select().from(appState).where(eq(appState.id, 1));
-		if (rows.length === 0) {
-			await db.insert(appState).values({
-				id: 1,
-				lastRecordedTaskId: null,
-				nextTaskNumber: 1,
-				nextEventNumber: 1,
-				snapMinutes: 5,
-				iterationLengthWeeks: 2,
-				nextIterationReviewAt: null,
-				dailyCheckinHour: 8,
-				iterationReviewHour: 8,
-			});
-			const nextIterationReviewAt = this.computeDefaultNextIterationReviewAt(
-				Date.now(),
-				8
-			);
-			await db
-				.update(appState)
-				.set({ nextIterationReviewAt })
-				.where(eq(appState.id, 1));
-			return {
-				lastRecordedTaskId: null,
-				nextTaskNumber: 1,
-				nextEventNumber: 1,
-				snapMinutes: 5,
-				iterationLengthWeeks: 2,
-				nextIterationReviewAt,
-				dailyCheckinHour: 8,
-				iterationReviewHour: 8,
-			};
-		}
+		if (rows.length === 0) throw new Error("Failed to initialize app_state");
+
 		const row = rows[0];
 		const dailyCheckinHour = row.dailyCheckinHour ?? 8;
 		let nextIterationReviewAt = row.nextIterationReviewAt ?? null;
@@ -662,21 +739,6 @@ class DataLayerImpl implements DataLayer {
 		iterationReviewHour?: number;
 	}): Promise<void> {
 		const { db } = await this.clientPromise;
-		const rows = await db.select().from(appState).where(eq(appState.id, 1));
-		if (rows.length === 0) {
-			await db.insert(appState).values({
-				id: 1,
-				lastRecordedTaskId: null,
-				nextTaskNumber: 1,
-				nextEventNumber: 1,
-				snapMinutes: 5,
-				iterationLengthWeeks: updates.iterationLengthWeeks ?? 2,
-				nextIterationReviewAt: updates.nextIterationReviewAt ?? null,
-				dailyCheckinHour: updates.dailyCheckinHour ?? 8,
-				iterationReviewHour: updates.iterationReviewHour ?? 8,
-			});
-			return;
-		}
 		const next: Partial<typeof appState.$inferInsert> = {};
 		if (updates.iterationLengthWeeks !== undefined)
 			next.iterationLengthWeeks = updates.iterationLengthWeeks;
@@ -687,56 +749,30 @@ class DataLayerImpl implements DataLayer {
 		if (updates.iterationReviewHour !== undefined)
 			next.iterationReviewHour = updates.iterationReviewHour;
 		if (Object.keys(next).length === 0) return;
+
+		await db.insert(appState).values({ id: 1 }).onConflictDoNothing();
 		await db.update(appState).set(next).where(eq(appState.id, 1));
 	}
 
 	async setLastRecordedTaskId(taskId: string | null): Promise<void> {
 		const { db } = await this.clientPromise;
-		const rows = await db.select().from(appState).where(eq(appState.id, 1));
-		if (rows.length === 0) {
-			await db.insert(appState).values({
-				id: 1,
-				lastRecordedTaskId: taskId,
-				nextTaskNumber: 1,
-				nextEventNumber: 1,
-				snapMinutes: 5,
-				iterationLengthWeeks: 2,
-				nextIterationReviewAt: null,
-				dailyCheckinHour: 8,
-				iterationReviewHour: 8,
-			});
-		} else {
-			await db
-				.update(appState)
-				.set({ lastRecordedTaskId: taskId })
-				.where(eq(appState.id, 1));
-		}
+		await db.insert(appState).values({ id: 1 }).onConflictDoNothing();
+		await db
+			.update(appState)
+			.set({ lastRecordedTaskId: taskId })
+			.where(eq(appState.id, 1));
 	}
 
 	async getNextTaskNumber(): Promise<number> {
 		const { db, transaction } = await this.clientPromise;
 		let nextNumber = 1;
 		await transaction(async (tx) => {
+			await tx.query(
+				db.insert(appState).values({ id: 1 }).onConflictDoNothing()
+			);
 			const rows = await tx.query(
 				db.select().from(appState).where(eq(appState.id, 1))
 			);
-			if (rows.length === 0) {
-				nextNumber = 1;
-				await tx.query(
-					db.insert(appState).values({
-						id: 1,
-						lastRecordedTaskId: null,
-						nextTaskNumber: 2,
-						nextEventNumber: 1,
-						snapMinutes: 5,
-						iterationLengthWeeks: 2,
-						nextIterationReviewAt: null,
-						dailyCheckinHour: 8,
-						iterationReviewHour: 8,
-					})
-				);
-				return;
-			}
 			const current = rows[0].nextTaskNumber ?? 1;
 			nextNumber = current;
 			await tx.query(
@@ -753,26 +789,12 @@ class DataLayerImpl implements DataLayer {
 		const { db, transaction } = await this.clientPromise;
 		let nextNumber = 1;
 		await transaction(async (tx) => {
+			await tx.query(
+				db.insert(appState).values({ id: 1 }).onConflictDoNothing()
+			);
 			const rows = await tx.query(
 				db.select().from(appState).where(eq(appState.id, 1))
 			);
-			if (rows.length === 0) {
-				nextNumber = 1;
-				await tx.query(
-					db.insert(appState).values({
-						id: 1,
-						lastRecordedTaskId: null,
-						nextTaskNumber: 1,
-						nextEventNumber: 2,
-						snapMinutes: 5,
-						iterationLengthWeeks: 2,
-						nextIterationReviewAt: null,
-						dailyCheckinHour: 8,
-						iterationReviewHour: 8,
-					})
-				);
-				return;
-			}
 			const current = rows[0].nextEventNumber ?? 1;
 			nextNumber = current;
 			await tx.query(
@@ -787,25 +809,11 @@ class DataLayerImpl implements DataLayer {
 
 	async setSnapMinutes(minutes: number): Promise<void> {
 		const { db } = await this.clientPromise;
-		const rows = await db.select().from(appState).where(eq(appState.id, 1));
-		if (rows.length === 0) {
-			await db.insert(appState).values({
-				id: 1,
-				lastRecordedTaskId: null,
-				nextTaskNumber: 1,
-				nextEventNumber: 1,
-				snapMinutes: minutes,
-				iterationLengthWeeks: 2,
-				nextIterationReviewAt: null,
-				dailyCheckinHour: 8,
-				iterationReviewHour: 8,
-			});
-		} else {
-			await db
-				.update(appState)
-				.set({ snapMinutes: minutes })
-				.where(eq(appState.id, 1));
-		}
+		await db.insert(appState).values({ id: 1 }).onConflictDoNothing();
+		await db
+			.update(appState)
+			.set({ snapMinutes: minutes })
+			.where(eq(appState.id, 1));
 	}
 
 	// -------------------------
@@ -1618,6 +1626,9 @@ class DataLayerImpl implements DataLayer {
 					.where(eq(iterationReview.iterationEndAt, iterationEndAt))
 			);
 
+			await tx.query(
+				db.insert(appState).values({ id: 1 }).onConflictDoNothing()
+			);
 			const stateRows = await tx.query(
 				db.select().from(appState).where(eq(appState.id, 1))
 			);

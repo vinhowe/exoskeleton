@@ -12,7 +12,13 @@ import {
 	snapToSlot,
 } from "$lib/utils/scheduleConfig";
 
-export type Tool = "select" | "split" | "planned" | "recorded" | "task";
+export type Tool =
+	| "select"
+	| "split"
+	| "planned"
+	| "efficiency"
+	| "recorded"
+	| "task";
 
 type Accessor<T> = {
 	get: () => T;
@@ -189,6 +195,10 @@ export function createTimelineInteractions({
 					setActiveTool("planned");
 					e.preventDefault();
 					break;
+				case "e":
+					setActiveTool("efficiency");
+					e.preventDefault();
+					break;
 				case "r":
 					setActiveTool("recorded");
 					e.preventDefault();
@@ -236,6 +246,7 @@ export function createTimelineInteractions({
 
 		if (
 			activeTool === "planned" ||
+			activeTool === "efficiency" ||
 			activeTool === "recorded" ||
 			activeTool === "task"
 		) {
@@ -289,6 +300,8 @@ export function createTimelineInteractions({
 			const block =
 				resizingItem.item.type === "planned"
 					? store.plannedBlocks.find((b) => b.id === resizingItem.item.id)
+					: resizingItem.item.type === "efficiency"
+					? store.efficiencyBlocks.find((b) => b.id === resizingItem.item.id)
 					: resizingItem.item.type === "recorded"
 					? store.timeBlocks.find((b) => b.id === resizingItem.item.id)
 					: store.taskBlocks.find((b) => b.id === resizingItem.item.id);
@@ -377,6 +390,7 @@ export function createTimelineInteractions({
 				const singleSelection =
 					store.selection.length === 1 ? store.selection[0] : null;
 				let singleSelectedTaskId: string | null = null;
+				let singleSelectedTargetPercent: number | null = null;
 				if (singleSelection?.type === "task") {
 					singleSelectedTaskId = singleSelection.id;
 				} else if (singleSelection?.type === "planned") {
@@ -384,6 +398,12 @@ export function createTimelineInteractions({
 						(b) => b.id === singleSelection.id
 					);
 					singleSelectedTaskId = block?.taskId ?? null;
+				} else if (singleSelection?.type === "efficiency") {
+					const block = store.efficiencyBlocks.find(
+						(b) => b.id === singleSelection.id
+					);
+					singleSelectedTaskId = block?.taskId ?? null;
+					singleSelectedTargetPercent = block?.targetPercent ?? null;
 				} else if (singleSelection?.type === "recorded") {
 					const block = store.timeBlocks.find(
 						(b) => b.id === singleSelection.id
@@ -396,6 +416,12 @@ export function createTimelineInteractions({
 						taskId: singleSelectedTaskId ?? undefined,
 					});
 					store.setSelection([{ type: "planned", id }]);
+				} else if (activeTool === "efficiency") {
+					const id = await store.createEfficiencyBlock(day, startAt, endAt, {
+						taskId: singleSelectedTaskId ?? null,
+						targetPercent: singleSelectedTargetPercent ?? undefined,
+					});
+					store.setSelection([{ type: "efficiency", id }]);
 				} else if (activeTool === "recorded") {
 					const id = await store.createRecordedBlock(
 						day,
@@ -477,6 +503,14 @@ export function createTimelineInteractions({
 								endAt: newEndAt,
 							})
 						);
+					} else if (item.type === "efficiency") {
+						updates.push(
+							store.updateEfficiencyBlock(item.id, {
+								day: newDay,
+								startAt: newStartAt,
+								endAt: newEndAt,
+							})
+						);
 					} else if (item.type === "recorded") {
 						const block = store.timeBlocks.find((b) => b.id === item.id);
 						if (block?.endAt !== null) {
@@ -525,6 +559,17 @@ export function createTimelineInteractions({
 						await store.updatePlannedBlock(block.id, { startAt: applyTime });
 					} else {
 						await store.updatePlannedBlock(block.id, { endAt: applyTime });
+					}
+				}
+			} else if (resizingItem.item.type === "efficiency") {
+				const block = store.efficiencyBlocks.find(
+					(b) => b.id === resizingItem.item.id
+				);
+				if (block) {
+					if (resizingItem.edge === "top") {
+						await store.updateEfficiencyBlock(block.id, { startAt: applyTime });
+					} else {
+						await store.updateEfficiencyBlock(block.id, { endAt: applyTime });
 					}
 				}
 			} else if (resizingItem.item.type === "recorded") {
@@ -586,8 +631,12 @@ export function createTimelineInteractions({
 			// Only split if the cut point is strictly inside the block.
 			if (cutAt <= pos.startAt || cutAt >= pos.endAt) return;
 
-			// Only planned/recorded blocks are splittable.
-			if (item.type === "planned" || item.type === "recorded") {
+			// Only planned/efficiency/recorded blocks are splittable.
+			if (
+				item.type === "planned" ||
+				item.type === "efficiency" ||
+				item.type === "recorded"
+			) {
 				await store.splitItem(item, cutAt);
 			}
 			e.preventDefault();
@@ -650,6 +699,14 @@ export function createTimelineInteractions({
 						startAt: block.startAt,
 						endAt: block.endAt,
 					});
+			} else if (sel.type === "efficiency") {
+				const block = store.efficiencyBlocks.find((b) => b.id === sel.id);
+				if (block)
+					positions.set(sel.id, {
+						day: block.day,
+						startAt: block.startAt,
+						endAt: block.endAt,
+					});
 			} else if (sel.type === "task") {
 				const block = store.taskBlocks.find((b) => b.id === sel.id);
 				if (block)
@@ -686,6 +743,9 @@ export function createTimelineInteractions({
 		let initialTime = 0;
 		if (item.type === "planned") {
 			const block = store.plannedBlocks.find((b) => b.id === item.id);
+			initialTime = edge === "top" ? block?.startAt ?? 0 : block?.endAt ?? 0;
+		} else if (item.type === "efficiency") {
+			const block = store.efficiencyBlocks.find((b) => b.id === item.id);
 			initialTime = edge === "top" ? block?.startAt ?? 0 : block?.endAt ?? 0;
 		} else if (item.type === "recorded") {
 			const block = store.timeBlocks.find((b) => b.id === item.id);
@@ -805,6 +865,19 @@ export function createTimelineInteractions({
 					{ taskId: block.taskId ?? undefined, title: block.title ?? null }
 				);
 				created.push({ type: "planned", id: newId });
+			} else if (item.type === "efficiency") {
+				const block = store.efficiencyBlocks.find((b) => b.id === item.id);
+				if (!block) continue;
+				const newId = await store.createEfficiencyBlock(
+					target.day,
+					target.startAt,
+					target.endAt,
+					{
+						taskId: block.taskId ?? null,
+						targetPercent: block.targetPercent,
+					}
+				);
+				created.push({ type: "efficiency", id: newId });
 			} else if (item.type === "recorded") {
 				const block = store.timeBlocks.find((b) => b.id === item.id);
 				if (!block) continue;
@@ -871,6 +944,15 @@ export function createTimelineInteractions({
 						resizingItem.edge === "bottom" ? previewTime : block.endAt;
 					return { day: block.day, startAt, endAt };
 				}
+			} else if (item.type === "efficiency") {
+				const block = store.efficiencyBlocks.find((b) => b.id === item.id);
+				if (block) {
+					const startAt =
+						resizingItem.edge === "top" ? previewTime : block.startAt;
+					const endAt =
+						resizingItem.edge === "bottom" ? previewTime : block.endAt;
+					return { day: block.day, startAt, endAt };
+				}
 			} else if (item.type === "recorded") {
 				const block = store.timeBlocks.find((b) => b.id === item.id);
 				if (block) {
@@ -907,6 +989,12 @@ export function createTimelineInteractions({
 		}
 		if (item.type === "planned") {
 			const block = store.plannedBlocks.find((b) => b.id === item.id);
+			return block
+				? { day: block.day, startAt: block.startAt, endAt: block.endAt }
+				: null;
+		}
+		if (item.type === "efficiency") {
+			const block = store.efficiencyBlocks.find((b) => b.id === item.id);
 			return block
 				? { day: block.day, startAt: block.startAt, endAt: block.endAt }
 				: null;

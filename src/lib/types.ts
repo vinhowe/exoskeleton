@@ -37,6 +37,15 @@ export interface PlannedBlockRecord {
 	endAt: number;
 }
 
+export interface EfficiencyBlockRecord {
+	id: string;
+	taskId: string | null;
+	day: string;
+	startAt: number;
+	endAt: number;
+	targetPercent: number; // 1..100
+}
+
 export interface AppState {
 	lastRecordedTaskId: string | null;
 	nextTaskNumber: number;
@@ -198,6 +207,26 @@ export interface DataLayer {
 		}
 	): Promise<void>;
 	deletePlannedBlock(id: string): Promise<void>;
+	getEfficiencyBlocks(days: string[]): Promise<EfficiencyBlockRecord[]>;
+	createEfficiencyBlock(input: {
+		id: string;
+		taskId?: string | null;
+		day: string;
+		startAt: number;
+		endAt: number;
+		targetPercent: number;
+	}): Promise<void>;
+	updateEfficiencyBlock(
+		id: string,
+		updates: {
+			taskId?: string | null;
+			day?: string;
+			startAt?: number;
+			endAt?: number;
+			targetPercent?: number;
+		}
+	): Promise<void>;
+	deleteEfficiencyBlock(id: string): Promise<void>;
 	getActiveRecording(): Promise<TimeBlockRecord | null>;
 	getAppState(): Promise<AppState>;
 	setLastRecordedTaskId(taskId: string | null): Promise<void>;
