@@ -5,6 +5,7 @@ import type {
 import {
 	MINUTES_PER_SLOT,
 	SLOT_HEIGHT_PX,
+	TOTAL_HEIGHT_PX,
 	dayEndMs,
 	dayEndInclusiveMs,
 	dayStartMs,
@@ -155,6 +156,10 @@ export function createTimelineInteractions({
 		return snapToSlot(pixels, getSnapMinutes());
 	}
 
+	function clampPixelsToTimeline(pixels: number) {
+		return Math.max(0, Math.min(pixels, TOTAL_HEIGHT_PX));
+	}
+
 	function isInPreview(item: SelectableItem): boolean {
 		return getSelectionPreview().some(
 			(s) => s.type === item.type && s.id === item.id
@@ -256,7 +261,7 @@ export function createTimelineInteractions({
 			const day = store.viewDays[dayIndex];
 			if (day) {
 				state.isCreatingBlock.set(true);
-				const snappedY = snapPixels(y);
+				const snappedY = clampPixelsToTimeline(snapPixels(y));
 				state.blockCreation.set({ day, startY: snappedY, endY: snappedY });
 			}
 		}
@@ -295,7 +300,10 @@ export function createTimelineInteractions({
 
 		if (state.isCreatingBlock.get() && state.blockCreation.get()) {
 			const current = state.blockCreation.get()!;
-			state.blockCreation.set({ ...current, endY: snapPixels(y) });
+			state.blockCreation.set({
+				...current,
+				endY: clampPixelsToTimeline(snapPixels(y)),
+			});
 		}
 
 		const resizingItem = state.resizingItem.get();
@@ -654,7 +662,10 @@ export function createTimelineInteractions({
 
 			const rect = timelineRef.getBoundingClientRect();
 			const y = e.clientY - rect.top + timelineRef.scrollTop;
-			const cutAt = clampToScheduleRange(pixelsToMs(snapPixels(y), pos.day), pos.day);
+			const cutAt = clampToScheduleRange(
+				pixelsToMs(snapPixels(y), pos.day),
+				pos.day
+			);
 
 			// Only split if the cut point is strictly inside the block.
 			if (cutAt <= pos.startAt || cutAt >= pos.endAt) return;
