@@ -652,7 +652,7 @@
 
 								<!-- Current time indicator -->
 								{#if currentTimeVisible}
-									{@const today = new Date().toISOString().slice(0, 10)}
+									{@const today = msToDay(Date.now())}
 									{@const todayIndex = store.viewDays.indexOf(today)}
 									{#if todayIndex !== -1}
 										<div

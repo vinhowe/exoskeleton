@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { tick } from "svelte";
 	import type { Task, TimeBlockRecord, PlannedBlockRecord } from "$lib/types";
-	import { formatTime, formatDuration } from "$lib/utils/scheduleConfig";
+	import {
+		formatTime,
+		formatDuration,
+		msToDay,
+	} from "$lib/utils/scheduleConfig";
 	import { getTaskColor } from "$lib/utils/colors";
 	import { Play, X, Trash2, Check, Undo2 } from "@lucide/svelte";
 
@@ -335,8 +339,7 @@
 									class="w-full px-1.5 py-1 text-[10px] bg-neutral-800 border border-neutral-700 text-neutral-200 outline-none focus:border-neutral-500"
 									onchange={(e) => {
 										const timeVal = (e.target as HTMLInputElement).value;
-										const dayVal =
-											task.dueDay ?? new Date().toISOString().slice(0, 10);
+										const dayVal = task.dueDay ?? msToDay(Date.now());
 										const dueMs = timeVal
 											? timeStringToMs(dayVal, timeVal)
 											: null;

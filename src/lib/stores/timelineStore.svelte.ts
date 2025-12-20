@@ -5,7 +5,7 @@ import type {
 	PlannedBlockRecord,
 	AppState,
 } from "$lib/types";
-import { dayEndMs } from "$lib/utils/scheduleConfig";
+import { dayEndMs, msToDay } from "$lib/utils/scheduleConfig";
 
 // Types
 export type SelectableItem =
@@ -32,7 +32,8 @@ export function createTimelineStore() {
 
 	// View state
 	let viewMode = $state<ViewMode>("week");
-	let viewAnchor = $state(new Date().toISOString().slice(0, 10));
+	// Use local calendar day (not UTC) so "today" doesn't roll over early in negative timezones.
+	let viewAnchor = $state(msToDay(Date.now()));
 	let snapMinutes = $state<SnapMinutes>(5);
 
 	// Persisted view mode (client only)
@@ -77,7 +78,7 @@ export function createTimelineStore() {
 		for (let i = 0; i < count; i++) {
 			const d = new Date(startDate);
 			d.setDate(startDate.getDate() + i);
-			days.push(d.toISOString().slice(0, 10));
+			days.push(msToDay(d.getTime()));
 		}
 		return days;
 	});
@@ -172,14 +173,15 @@ export function createTimelineStore() {
 
 	// Navigation
 	function navigate(direction: -1 | 1) {
-		const d = new Date(viewAnchor);
+		// Parse viewAnchor as local midnight (not UTC) to avoid off-by-one day shifts.
+		const d = dayToLocalDate(viewAnchor);
 		const offset = viewMode === "day" ? 1 : viewMode === "week" ? 7 : 10;
 		d.setDate(d.getDate() + direction * offset);
-		viewAnchor = d.toISOString().slice(0, 10);
+		viewAnchor = msToDay(d.getTime());
 	}
 
 	function goToToday() {
-		viewAnchor = new Date().toISOString().slice(0, 10);
+		viewAnchor = msToDay(Date.now());
 	}
 
 	function setViewMode(mode: ViewMode) {
