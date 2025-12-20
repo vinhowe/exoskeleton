@@ -9,7 +9,8 @@ const config = {
 	preprocess: vitePreprocess(),
 	kit: {
 		adapter: adapter({
-			fallback: "index.html",
+			fallback: "404.html",
+			precompress: true, // Highly recommended for Cloudflare performance
 		}),
 		alias: {
 			$lib: "src/lib",
