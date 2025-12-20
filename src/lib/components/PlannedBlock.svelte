@@ -1,6 +1,10 @@
 <script lang="ts">
 	import type { PlannedBlockRecord, Task } from "$lib/types";
-	import { msToPixels, formatTime } from "$lib/utils/scheduleConfig";
+	import {
+		msToPixels,
+		formatTime,
+		clampToScheduleRange,
+	} from "$lib/utils/scheduleConfig";
 	import { getTaskColor, hexToRgba } from "$lib/utils/colors";
 
 	type TimeStatus = {
@@ -34,8 +38,12 @@
 	}: Props = $props();
 
 	const color = $derived(getTaskColor(block.taskId));
-	const outerStartAt = $derived(position?.startAt ?? block.startAt);
-	const outerEndAt = $derived(position?.endAt ?? block.endAt);
+	const outerStartAt = $derived(
+		clampToScheduleRange(position?.startAt ?? block.startAt, block.day),
+	);
+	const outerEndAt = $derived(
+		clampToScheduleRange(position?.endAt ?? block.endAt, block.day),
+	);
 	const top = $derived(msToPixels(outerStartAt));
 	const height = $derived(
 		Math.max(msToPixels(outerEndAt) - msToPixels(outerStartAt), 1),

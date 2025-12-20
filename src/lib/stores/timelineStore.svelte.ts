@@ -6,7 +6,7 @@ import type {
 	EfficiencyBlockRecord,
 	AppState,
 } from "$lib/types";
-import { dayEndMs, msToDay } from "$lib/utils/scheduleConfig";
+import { clampToScheduleRange, dayEndMs, msToDay } from "$lib/utils/scheduleConfig";
 
 // Types
 export type SelectableItem =
@@ -129,7 +129,7 @@ export function createTimelineStore() {
 				const durationMinutes =
 					task.latestEstimateMinutes ?? DEFAULT_TASK_DURATION_MINUTES;
 				const durationMs = durationMinutes * 60 * 1000;
-				const endAt = task.dueTime;
+				const endAt = clampToScheduleRange(task.dueTime, task.dueDay);
 				return {
 					id: task.id,
 					taskId: task.id,

@@ -9,6 +9,7 @@
 		SCHEDULE_HOURS,
 		HOUR_HEIGHT_PX,
 		TOTAL_HEIGHT_PX,
+		clampToScheduleRange,
 		msToPixels,
 		msToDay,
 		formatHour,
@@ -256,13 +257,18 @@
 		currentTimeTop >= 0 && currentTimeTop <= TOTAL_HEIGHT_PX,
 	);
 
-	function snapToNearest15mLocal(ms: number) {
+	function snapToNearest15mLocal(ms: number, day: string) {
 		const d = new Date(ms);
 		d.setSeconds(0, 0);
 		const m = d.getMinutes();
 		const snapped = Math.round(m / 15) * 15;
-		d.setMinutes(snapped);
-		return d.getTime();
+		// Special-case: don't allow snapping up to 60 minutes (which becomes 12:00am next day).
+		if (snapped === 60) {
+			d.setMinutes(59);
+		} else {
+			d.setMinutes(snapped);
+		}
+		return clampToScheduleRange(d.getTime(), day);
 	}
 
 	const lastRecording = $derived.by(() => {
@@ -757,7 +763,10 @@
 									{/if}
 								{:else if hoverTarget}
 									{@const dayIndex = store.viewDays.indexOf(hoverTarget.day)}
-									{@const snappedMs = snapToNearest15mLocal(hoverTarget.ms)}
+									{@const snappedMs = snapToNearest15mLocal(
+										hoverTarget.ms,
+										hoverTarget.day,
+									)}
 									{@const top = msToPixels(snappedMs)}
 									{#if dayIndex !== -1 && top >= 0 && top <= TOTAL_HEIGHT_PX}
 										<div

@@ -1,6 +1,10 @@
 <script lang="ts">
 	import type { TimeBlockRecord, Task } from "$lib/types";
-	import { msToPixels } from "$lib/utils/scheduleConfig";
+	import {
+		msToPixels,
+		msToDay,
+		clampToScheduleRange,
+	} from "$lib/utils/scheduleConfig";
 	import { getTaskColor, hexToRgba } from "$lib/utils/colors";
 
 	type Props = {
@@ -29,10 +33,14 @@
 
 	const color = $derived(getTaskColor(block.taskId));
 	const isActive = $derived(block.endAt === null);
-	const endAt = $derived(position?.endAt ?? block.endAt ?? simulatedNow);
-	const top = $derived(
-		position ? msToPixels(position.startAt) : msToPixels(block.startAt),
+	const day = $derived(position?.day ?? msToDay(block.startAt));
+	const startAt = $derived(
+		clampToScheduleRange(position?.startAt ?? block.startAt, day),
 	);
+	const endAt = $derived(
+		clampToScheduleRange(position?.endAt ?? block.endAt ?? simulatedNow, day),
+	);
+	const top = $derived(msToPixels(startAt));
 	const height = $derived(msToPixels(endAt) - top);
 </script>
 

@@ -1,6 +1,10 @@
 <script lang="ts">
 	import type { Task } from "$lib/types";
-	import { msToPixels, formatTime } from "$lib/utils/scheduleConfig";
+	import {
+		msToPixels,
+		formatTime,
+		clampToScheduleRange,
+	} from "$lib/utils/scheduleConfig";
 	import { getTaskColor, hexToRgba } from "$lib/utils/colors";
 	import { formatDayHeader } from "$lib/utils/dateFormat";
 	import { Check, Play, Undo2 } from "@lucide/svelte";
@@ -44,8 +48,17 @@
 	}: Props = $props();
 
 	const color = $derived(getTaskColor(task?.id ?? block.id));
-	const outerEndAt = $derived(position?.endAt ?? block.endAt);
-	const outerStartAt = $derived(position?.startAt ?? block.startAt);
+	const day = $derived(position?.day ?? task?.dueDay ?? "");
+	const outerEndAt = $derived(
+		day
+			? clampToScheduleRange(position?.endAt ?? block.endAt, day)
+			: (position?.endAt ?? block.endAt),
+	);
+	const outerStartAt = $derived(
+		day
+			? clampToScheduleRange(position?.startAt ?? block.startAt, day)
+			: (position?.startAt ?? block.startAt),
+	);
 	const top = $derived(msToPixels(outerStartAt));
 	const height = $derived(
 		Math.max(msToPixels(outerEndAt) - msToPixels(outerStartAt), 6),

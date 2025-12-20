@@ -6,7 +6,9 @@ import {
 	MINUTES_PER_SLOT,
 	SLOT_HEIGHT_PX,
 	dayEndMs,
+	dayEndInclusiveMs,
 	dayStartMs,
+	clampToScheduleRange,
 	msToDay,
 	pixelsToMs,
 	snapToSlot,
@@ -274,10 +276,13 @@ export function createTimelineInteractions({
 		const day = store.viewDays[dayIndex];
 		if (day) {
 			const snappedY = snapPixels(y);
-			const startAt = pixelsToMs(snappedY, day);
+			const startAt = clampToScheduleRange(pixelsToMs(snappedY, day), day);
 			state.cursorTarget.set({ day, startAt });
 			// Unsnapped-ish hover time (minute precision) for hover cursor UI.
-			state.hoverTarget.set({ day, ms: pixelsToMs(y, day) });
+			state.hoverTarget.set({
+				day,
+				ms: clampToScheduleRange(pixelsToMs(y, day), day),
+			});
 		} else {
 			state.cursorTarget.set(null);
 			state.hoverTarget.set(null);
@@ -306,20 +311,35 @@ export function createTimelineInteractions({
 					? store.timeBlocks.find((b) => b.id === resizingItem.item.id)
 					: store.taskBlocks.find((b) => b.id === resizingItem.item.id);
 			if (block) {
-				const originalStart = block.startAt;
+				const blockDay =
+					resizingItem.item.type === "recorded"
+						? msToDay(block.startAt)
+						: (block as { day: string }).day;
+				const originalStart = clampToScheduleRange(block.startAt, blockDay);
 				const originalEnd =
 					resizingItem.item.type === "recorded"
 						? block.endAt ?? getSimulatedNow()
 						: block.endAt;
 				if (originalEnd == null) return;
+				const originalEndClamped = clampToScheduleRange(originalEnd, blockDay);
 				const snapped = floorMsToSnap(resizingItem.initialTime + deltaMs);
 				const minDelta = getSnapMs();
 				let previewTime = snapped;
 				if (resizingItem.edge === "top") {
-					previewTime = Math.min(previewTime, originalEnd - minDelta);
+					previewTime = Math.min(previewTime, originalEndClamped - minDelta);
 				} else {
 					previewTime = Math.max(previewTime, originalStart + minDelta);
 				}
+				// Clamp preview to schedule bounds (including 24:00 -> 23:59 special-case).
+				const lowerBound =
+					resizingItem.edge === "top"
+						? dayStartMs(blockDay)
+						: originalStart + minDelta;
+				const upperBound =
+					resizingItem.edge === "top"
+						? originalEndClamped - minDelta
+						: dayEndInclusiveMs(blockDay);
+				previewTime = Math.max(lowerBound, Math.min(previewTime, upperBound));
 				state.resizingItem.set({ ...resizingItem, previewTime });
 			}
 		}
@@ -345,7 +365,10 @@ export function createTimelineInteractions({
 				const dayOffsetMs = dayStartMs(newDay) - dayStartMs(initial.day);
 				const newStartAt = initial.startAt + dayOffsetMs + timeDeltaMs;
 				const newEndAt = initial.endAt + dayOffsetMs + timeDeltaMs;
-				if (newStartAt < dayStartMs(newDay) || newEndAt > dayEndMs(newDay)) {
+				if (
+					newStartAt < dayStartMs(newDay) ||
+					newEndAt > dayEndInclusiveMs(newDay)
+				) {
 					canMove = false;
 					break;
 				}
@@ -378,11 +401,11 @@ export function createTimelineInteractions({
 			let startAt: number, endAt: number;
 			const isClick = distance < CLICK_THRESHOLD;
 			if (isClick) {
-				startAt = pixelsToMs(snapPixels(minY), day);
-				endAt = startAt + FIFTEEN_MINUTES_MS;
+				startAt = clampToScheduleRange(pixelsToMs(snapPixels(minY), day), day);
+				endAt = clampToScheduleRange(startAt + FIFTEEN_MINUTES_MS, day);
 			} else {
-				startAt = pixelsToMs(snapPixels(minY), day);
-				endAt = pixelsToMs(snapPixels(maxY), day);
+				startAt = clampToScheduleRange(pixelsToMs(snapPixels(minY), day), day);
+				endAt = clampToScheduleRange(pixelsToMs(snapPixels(maxY), day), day);
 			}
 
 			if (endAt > startAt) {
@@ -547,7 +570,7 @@ export function createTimelineInteractions({
 
 		const resizingItem = state.resizingItem.get();
 		if (resizingItem) {
-			const applyTime =
+			const baseApplyTime =
 				resizingItem.previewTime ?? floorMsToSnap(resizingItem.initialTime);
 
 			if (resizingItem.item.type === "planned") {
@@ -555,6 +578,7 @@ export function createTimelineInteractions({
 					(b) => b.id === resizingItem.item.id
 				);
 				if (block) {
+					const applyTime = clampToScheduleRange(baseApplyTime, block.day);
 					if (resizingItem.edge === "top") {
 						await store.updatePlannedBlock(block.id, { startAt: applyTime });
 					} else {
@@ -566,6 +590,7 @@ export function createTimelineInteractions({
 					(b) => b.id === resizingItem.item.id
 				);
 				if (block) {
+					const applyTime = clampToScheduleRange(baseApplyTime, block.day);
 					if (resizingItem.edge === "top") {
 						await store.updateEfficiencyBlock(block.id, { startAt: applyTime });
 					} else {
@@ -577,6 +602,8 @@ export function createTimelineInteractions({
 					(b) => b.id === resizingItem.item.id
 				);
 				if (block && block.endAt !== null) {
+					const day = msToDay(block.startAt);
+					const applyTime = clampToScheduleRange(baseApplyTime, day);
 					if (resizingItem.edge === "top") {
 						await store.updateRecordedBlock(block.id, { startAt: applyTime });
 					} else {
@@ -588,6 +615,7 @@ export function createTimelineInteractions({
 					(b) => b.id === resizingItem.item.id
 				);
 				if (block) {
+					const applyTime = clampToScheduleRange(baseApplyTime, block.day);
 					if (resizingItem.edge === "top") {
 						// Adjust estimate (which changes the derived start), keeping dueTime fixed.
 						const durationMinutes = Math.max(
@@ -626,7 +654,7 @@ export function createTimelineInteractions({
 
 			const rect = timelineRef.getBoundingClientRect();
 			const y = e.clientY - rect.top + timelineRef.scrollTop;
-			const cutAt = pixelsToMs(snapPixels(y), pos.day);
+			const cutAt = clampToScheduleRange(pixelsToMs(snapPixels(y), pos.day), pos.day);
 
 			// Only split if the cut point is strictly inside the block.
 			if (cutAt <= pos.startAt || cutAt >= pos.endAt) return;
@@ -720,11 +748,11 @@ export function createTimelineInteractions({
 				if (block) {
 					const day = msToDay(block.startAt);
 					const effectiveEnd =
-						block.endAt ?? Math.min(getSimulatedNow(), dayEndMs(day));
+						block.endAt ?? Math.min(getSimulatedNow(), dayEndInclusiveMs(day));
 					positions.set(sel.id, {
 						day,
-						startAt: block.startAt,
-						endAt: effectiveEnd,
+						startAt: clampToScheduleRange(block.startAt, day),
+						endAt: clampToScheduleRange(effectiveEnd, day),
 					});
 				}
 			}
@@ -852,7 +880,7 @@ export function createTimelineInteractions({
 			if (!basePosition) continue;
 			const target = applyDeltaToPosition(basePosition, delta);
 			const dayStart = dayStartMs(target.day);
-			const dayEnd = dayEndMs(target.day);
+			const dayEnd = dayEndInclusiveMs(target.day);
 			if (target.startAt < dayStart || target.endAt > dayEnd) continue;
 
 			if (item.type === "planned") {
@@ -960,7 +988,12 @@ export function createTimelineInteractions({
 					const startAt =
 						resizingItem.edge === "top" ? previewTime : block.startAt;
 					const endAt = resizingItem.edge === "bottom" ? previewTime : baseEnd;
-					return { day: msToDay(startAt), startAt, endAt };
+					const day = msToDay(startAt);
+					return {
+						day,
+						startAt: clampToScheduleRange(startAt, day),
+						endAt: clampToScheduleRange(endAt, day),
+					};
 				}
 			} else if (item.type === "task") {
 				const block = store.taskBlocks.find((b) => b.id === item.id);
@@ -1001,13 +1034,13 @@ export function createTimelineInteractions({
 		}
 		if (item.type === "recorded") {
 			const block = store.timeBlocks.find((b) => b.id === item.id);
-			return block
-				? {
-						day: msToDay(block.startAt),
-						startAt: block.startAt,
-						endAt: block.endAt ?? getSimulatedNow(),
-				  }
-				: null;
+			if (!block) return null;
+			const day = msToDay(block.startAt);
+			return {
+				day,
+				startAt: clampToScheduleRange(block.startAt, day),
+				endAt: clampToScheduleRange(block.endAt ?? getSimulatedNow(), day),
+			};
 		}
 		if (item.type === "task") {
 			const block = store.taskBlocks.find((b) => b.id === item.id);

@@ -10,6 +10,7 @@
 		formatTime,
 		formatDuration,
 		msToDay,
+		clampToScheduleRange,
 	} from "$lib/utils/scheduleConfig";
 	import { formatDayHeader } from "$lib/utils/dateFormat";
 	import { getTaskColor } from "$lib/utils/colors";
@@ -436,6 +437,8 @@
 					{@const block = plannedBlocks.find((b) => b.id === editingItem.id)}
 					{#if block}
 						<!-- {@const task = getTaskForBlock(block.taskId)} -->
+						{@const startAt = clampToScheduleRange(block.startAt, block.day)}
+						{@const endAt = clampToScheduleRange(block.endAt, block.day)}
 						<div class="space-y-2">
 							<div>
 								<label
@@ -483,7 +486,7 @@
 									>Time</span
 								>
 								<p class="text-[10px]">
-									{formatTime(block.startAt)} – {formatTime(block.endAt)}
+									{formatTime(startAt)} – {formatTime(endAt)}
 								</p>
 							</div>
 							<div>
@@ -491,7 +494,7 @@
 									>Duration</span
 								>
 								<p class="text-[10px]">
-									{formatDuration((block.endAt - block.startAt) / 60000)}
+									{formatDuration((endAt - startAt) / 60000)}
 								</p>
 							</div>
 							<button
@@ -505,6 +508,8 @@
 				{:else if editingItem.type === "efficiency"}
 					{@const block = efficiencyBlocks.find((b) => b.id === editingItem.id)}
 					{#if block}
+						{@const startAt = clampToScheduleRange(block.startAt, block.day)}
+						{@const endAt = clampToScheduleRange(block.endAt, block.day)}
 						<div class="space-y-2">
 							<div>
 								<label
@@ -558,7 +563,7 @@
 									>Time</span
 								>
 								<p class="text-[10px]">
-									{formatTime(block.startAt)} – {formatTime(block.endAt)}
+									{formatTime(startAt)} – {formatTime(endAt)}
 								</p>
 							</div>
 							<div>
@@ -566,7 +571,7 @@
 									>Duration</span
 								>
 								<p class="text-[10px]">
-									{formatDuration((block.endAt - block.startAt) / 60000)}
+									{formatDuration((endAt - startAt) / 60000)}
 								</p>
 							</div>
 							<button
@@ -581,7 +586,9 @@
 					{@const block = timeBlocks.find((b) => b.id === editingItem.id)}
 					{#if block}
 						{@const task = getTaskForBlock(block.taskId)}
-						{@const endAt = block.endAt ?? simulatedNow}
+						{@const day = msToDay(block.startAt)}
+						{@const startAt = clampToScheduleRange(block.startAt, day)}
+						{@const endAt = clampToScheduleRange(block.endAt ?? simulatedNow, day)}
 						<div class="space-y-2">
 							<div>
 								<label
@@ -634,7 +641,7 @@
 									>Time</span
 								>
 								<p class="text-[10px]">
-									{formatTime(block.startAt)} – {formatTime(endAt)}
+									{formatTime(startAt)} – {formatTime(endAt)}
 								</p>
 							</div>
 							<div>
@@ -642,7 +649,7 @@
 									>Duration</span
 								>
 								<p class="text-[10px]">
-									{formatDuration((endAt - block.startAt) / 60000)}
+									{formatDuration((endAt - startAt) / 60000)}
 								</p>
 							</div>
 						</div>

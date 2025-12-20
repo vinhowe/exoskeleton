@@ -8,6 +8,10 @@ export const MINUTES_PER_SLOT = 5;
 export const SLOTS_PER_HOUR = 60 / MINUTES_PER_SLOT;
 export const TOTAL_SLOTS = SCHEDULE_HOURS * SLOTS_PER_HOUR;
 
+// Timeline special-case: never allow a value that would land exactly on 12:00am (next day).
+// We treat "end of day" as inclusive at 11:59pm for timeline interactions & rendering.
+const END_OF_DAY_CLAMP_MS = 60 * 1000;
+
 // Pixel height per slot (used for positioning blocks)
 // Keep hour height roughly 48px like before by shrinking slot height
 export const SLOT_HEIGHT_PX = 4;
@@ -49,8 +53,16 @@ export function pixelsToMs(pixels: number, day: string): number {
 	const minutes = Math.floor(totalMinutes % 60);
 	// Append T00:00:00 to parse as local time, not UTC
 	const date = new Date(day + "T00:00:00");
+	// If the computed time would be 24:00 (12am next day), clamp to 23:59.
+	// This prevents crossing the day barrier at the bottom of the timeline.
+	if (hours >= SCHEDULE_END_HOUR) {
+		return dayEndInclusiveMs(day);
+	}
+	if (hours < SCHEDULE_START_HOUR) {
+		return dayStartMs(day);
+	}
 	date.setHours(hours, minutes, 0, 0);
-	return date.getTime();
+	return clampToScheduleRange(date.getTime(), day);
 }
 
 /**
@@ -95,6 +107,21 @@ export function dayEndMs(day: string): number {
 	const date = new Date(day + "T00:00:00");
 	date.setHours(SCHEDULE_END_HOUR, 0, 0, 0);
 	return date.getTime();
+}
+
+/**
+ * Inclusive end-of-day for the timeline (11:59pm), to avoid hitting 12:00am next day.
+ */
+export function dayEndInclusiveMs(day: string): number {
+	return dayEndMs(day) - END_OF_DAY_CLAMP_MS;
+}
+
+/**
+ * Clamp an epoch ms to the schedule range for a given day:
+ * [dayStartMs(day), dayEndInclusiveMs(day)]
+ */
+export function clampToScheduleRange(ms: number, day: string): number {
+	return Math.max(dayStartMs(day), Math.min(ms, dayEndInclusiveMs(day)));
 }
 
 /**
