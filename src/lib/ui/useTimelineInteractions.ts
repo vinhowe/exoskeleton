@@ -6,7 +6,6 @@ import {
 	MINUTES_PER_SLOT,
 	SLOT_HEIGHT_PX,
 	TOTAL_HEIGHT_PX,
-	dayEndMs,
 	dayEndInclusiveMs,
 	dayStartMs,
 	clampToScheduleRange,
