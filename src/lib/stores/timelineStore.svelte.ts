@@ -59,7 +59,9 @@ export function createTimelineStore() {
 	// Data state
 	let tasks = $state<Task[]>([]);
 	let timeBlocks = $state<TimeBlockRecord[]>([]);
+	let timeBlocksForStatus = $state<TimeBlockRecord[]>([]);
 	let plannedBlocks = $state<PlannedBlockRecord[]>([]);
+	let plannedBlocksForStatus = $state<PlannedBlockRecord[]>([]);
 	let efficiencyBlocks = $state<EfficiencyBlockRecord[]>([]);
 	let activeRecording = $state<TimeBlockRecord | null>(null);
 	let appStateData = $state<AppState>({
@@ -173,10 +175,17 @@ export function createTimelineStore() {
 			dataLayer.getActiveRecording(),
 			dataLayer.getAppState(),
 		]);
+		const taskIds = t.map((task) => task.id);
+		const [pbAllForTasks, tbAllForTasks] = await Promise.all([
+			dataLayer.getPlannedBlocksForTasks(taskIds),
+			dataLayer.getTimeBlocksForTasks(taskIds),
+		]);
 
 		tasks = t;
 		timeBlocks = tb;
+		timeBlocksForStatus = tbAllForTasks;
 		plannedBlocks = pb;
+		plannedBlocksForStatus = pbAllForTasks;
 		efficiencyBlocks = eb;
 		activeRecording = ar;
 		appStateData = as;
@@ -617,7 +626,7 @@ export function createTimelineStore() {
 
 	function getRecordedMinutesBefore(taskId: string | null, beforeMs: number) {
 		if (!taskId) return 0;
-		const blocks = timeBlocks;
+		const blocks = timeBlocksForStatus;
 		let totalMs = 0;
 		for (const b of blocks) {
 			if (b.taskId !== taskId) continue;
@@ -640,7 +649,7 @@ export function createTimelineStore() {
 		>();
 
 		for (const task of tasks) {
-			const plannedForTask = plannedBlocks
+			const plannedForTask = plannedBlocksForStatus
 				.filter((b) => b.taskId === task.id)
 				.toSorted((a, b) => a.startAt - b.startAt);
 			const taskBlock = taskBlocks.find((b) => b.taskId === task.id) ?? null;

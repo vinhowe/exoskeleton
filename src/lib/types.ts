@@ -169,6 +169,7 @@ export interface DataLayer {
 		atMs?: number
 	): Promise<void>;
 	getTimeBlocks(startMs: number, endMs: number): Promise<TimeBlockRecord[]>;
+	getTimeBlocksForTasks(taskIds: string[]): Promise<TimeBlockRecord[]>;
 	createTimeBlock(input: {
 		id: string;
 		taskId?: string | null;
@@ -188,6 +189,7 @@ export interface DataLayer {
 	stopTimeBlock(id: string, endAt: number): Promise<void>;
 	deleteTimeBlock(id: string): Promise<void>;
 	getPlannedBlocks(days: string[]): Promise<PlannedBlockRecord[]>;
+	getPlannedBlocksForTasks(taskIds: string[]): Promise<PlannedBlockRecord[]>;
 	createPlannedBlock(input: {
 		id: string;
 		taskId?: string | null;

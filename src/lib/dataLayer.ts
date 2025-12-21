@@ -1,4 +1,14 @@
-import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	inArray,
+	isNotNull,
+	isNull,
+	lte,
+	sql,
+} from "drizzle-orm";
 import type { SQLocalDrizzle } from "sqlocal/drizzle";
 import { getDbClient, type DbClient } from "$lib/db/client";
 import {
@@ -397,6 +407,25 @@ class DataLayerImpl implements DataLayer {
 		}));
 	}
 
+	async getTimeBlocksForTasks(taskIds: string[]): Promise<TimeBlockRecord[]> {
+		if (taskIds.length === 0) return [];
+		const { db } = await this.clientPromise;
+		const rows = await db
+			.select()
+			.from(timeBlock)
+			.where(
+				and(isNotNull(timeBlock.taskId), inArray(timeBlock.taskId, taskIds))
+			)
+			.orderBy(asc(timeBlock.startAt));
+		return rows.map((r) => ({
+			id: r.id,
+			name: r.name ?? null,
+			taskId: r.taskId ?? null,
+			startAt: r.startAt,
+			endAt: r.endAt,
+		}));
+	}
+
 	private async ensureTaskExists(tx: Tx, db: DbClient["db"], id: string) {
 		const [existing] = await tx.query(
 			db.select().from(task).where(eq(task.id, id))
@@ -497,6 +526,31 @@ class DataLayerImpl implements DataLayer {
 			.select()
 			.from(plannedBlock)
 			.where(inArray(plannedBlock.day, days))
+			.orderBy(asc(plannedBlock.startAt));
+		return rows.map((r) => ({
+			id: r.id,
+			taskId: r.taskId ?? null,
+			title: r.title ?? null,
+			day: r.day,
+			startAt: r.startAt,
+			endAt: r.endAt,
+		}));
+	}
+
+	async getPlannedBlocksForTasks(
+		taskIds: string[]
+	): Promise<PlannedBlockRecord[]> {
+		if (taskIds.length === 0) return [];
+		const { db } = await this.clientPromise;
+		const rows = await db
+			.select()
+			.from(plannedBlock)
+			.where(
+				and(
+					isNotNull(plannedBlock.taskId),
+					inArray(plannedBlock.taskId, taskIds)
+				)
+			)
 			.orderBy(asc(plannedBlock.startAt));
 		return rows.map((r) => ({
 			id: r.id,
