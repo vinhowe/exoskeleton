@@ -15,6 +15,41 @@ import {
 	snapToSlot,
 } from "$lib/utils/scheduleConfig";
 
+type ClipboardMode = "copy" | "cut";
+type ClipboardEntry =
+	| {
+			source: SelectableItem;
+			position: DragPosition;
+			type: "planned";
+			payload: { taskId?: string; title?: string | null };
+	  }
+	| {
+			source: SelectableItem;
+			position: DragPosition;
+			type: "efficiency";
+			payload: { taskId: string | null; targetPercent: number };
+	  }
+	| {
+			source: SelectableItem;
+			position: DragPosition;
+			type: "recorded";
+			payload: { taskId?: string | null; name?: string | null };
+	  }
+	| {
+			source: SelectableItem;
+			position: DragPosition;
+			type: "task";
+			payload: { title: string; estimateMinutes: number | null };
+	  };
+
+// Module-level clipboard so copy → change period/window → paste still works
+// even if the timeline component remounts.
+let timelineClipboard: {
+	mode: ClipboardMode;
+	entries: ClipboardEntry[];
+	anchorStart: number;
+} | null = null;
+
 export type Tool =
 	| "select"
 	| "split"
@@ -116,12 +151,6 @@ export function createTimelineInteractions({
 	const msPerPixel = baseSlotMs / SLOT_HEIGHT_PX;
 	const DAY_MS = 24 * 60 * 60 * 1000;
 
-	let clipboard: {
-		items: SelectableItem[];
-		positions: Map<string, DragPosition>;
-		anchorStart: number;
-	} | null = null;
-
 	function setActiveTool(tool: Tool) {
 		state.activeTool.set(tool);
 	}
@@ -178,6 +207,11 @@ export function createTimelineInteractions({
 			const key = e.key.toLowerCase();
 			if (key === "c") {
 				handleCopy();
+				e.preventDefault();
+				return;
+			}
+			if (key === "x") {
+				handleCut();
 				e.preventDefault();
 				return;
 			}
@@ -800,33 +834,110 @@ export function createTimelineInteractions({
 		state.resizeStartY.set(e.clientY);
 	}
 
-	function capturePositions(items: SelectableItem[]) {
-		const positions = new Map<string, DragPosition>();
+	function snapshotSelectionToClipboardEntries(
+		items: SelectableItem[]
+	): ClipboardEntry[] {
+		const entries: ClipboardEntry[] = [];
+		const now = getSimulatedNow();
+
 		for (const sel of items) {
 			const pos = getBlockPosition(sel);
-			if (pos) positions.set(sel.id, pos);
+			if (!pos) continue;
+
+			if (sel.type === "planned") {
+				const block = store.plannedBlocks.find((b) => b.id === sel.id);
+				if (!block) continue;
+				entries.push({
+					source: sel,
+					type: "planned",
+					position: pos,
+					payload: {
+						taskId: block.taskId ?? undefined,
+						title: block.title ?? null,
+					},
+				});
+			} else if (sel.type === "efficiency") {
+				const block = store.efficiencyBlocks.find((b) => b.id === sel.id);
+				if (!block) continue;
+				entries.push({
+					source: sel,
+					type: "efficiency",
+					position: pos,
+					payload: {
+						taskId: block.taskId ?? null,
+						targetPercent: block.targetPercent,
+					},
+				});
+			} else if (sel.type === "recorded") {
+				const block = store.timeBlocks.find((b) => b.id === sel.id);
+				if (!block) continue;
+				// Support copying ongoing recordings by snapshotting an effective end.
+				const day = msToDay(block.startAt);
+				const effectiveEnd =
+					block.endAt ?? Math.min(now, dayEndInclusiveMs(day));
+				entries.push({
+					source: sel,
+					type: "recorded",
+					position: {
+						day,
+						startAt: clampToScheduleRange(block.startAt, day),
+						endAt: clampToScheduleRange(effectiveEnd, day),
+					},
+					payload: {
+						taskId: block.taskId ?? null,
+						name: block.name ?? null,
+					},
+				});
+			} else if (sel.type === "task") {
+				const block = store.taskBlocks.find((b) => b.id === sel.id);
+				const task = store.tasks.find((t) => t.id === sel.id);
+				if (!block || !task) continue;
+				const durationMinutes = Math.max(
+					Math.round((pos.endAt - pos.startAt) / 60000),
+					1
+				);
+				const estimateMinutes =
+					task.latestEstimateMinutes ?? durationMinutes ?? null;
+				entries.push({
+					source: sel,
+					type: "task",
+					position: pos,
+					payload: { title: task.title, estimateMinutes },
+				});
+			}
 		}
-		return positions;
+
+		return entries;
 	}
 
-	function handleCopy() {
+	function setClipboardFromSelection(mode: ClipboardMode) {
 		if (store.selection.length === 0) return;
-		const positions = capturePositions(store.selection);
-		if (positions.size === 0) return;
+		const entries = snapshotSelectionToClipboardEntries(store.selection);
+		if (entries.length === 0) return;
+
 		let anchorStart = Number.POSITIVE_INFINITY;
-		for (const pos of positions.values()) {
-			anchorStart = Math.min(anchorStart, pos.startAt);
+		for (const e of entries) {
+			anchorStart = Math.min(anchorStart, e.position.startAt);
 		}
 		if (!Number.isFinite(anchorStart)) return;
-		clipboard = {
-			items: [...store.selection],
-			positions,
+
+		timelineClipboard = {
+			mode,
+			entries,
 			anchorStart,
 		};
 	}
 
+	function handleCopy() {
+		setClipboardFromSelection("copy");
+	}
+
+	function handleCut() {
+		setClipboardFromSelection("cut");
+	}
+
 	async function handlePaste() {
-		if (!clipboard) return;
+		if (!timelineClipboard) return;
 
 		const target =
 			state.cursorTarget.get() ??
@@ -838,21 +949,37 @@ export function createTimelineInteractions({
 				: null);
 		if (!target) return;
 
-		const originDay = msToDay(clipboard.anchorStart);
+		const originDay = msToDay(timelineClipboard.anchorStart);
 		const originDayStart = dayStartMs(originDay);
 		const targetDayStart = dayStartMs(target.day);
 		const dayDelta = Math.round((targetDayStart - originDayStart) / DAY_MS);
 		const timeDeltaMs =
-			target.startAt - clipboard.anchorStart - dayDelta * DAY_MS;
+			target.startAt - timelineClipboard.anchorStart - dayDelta * DAY_MS;
 
-		const created = await duplicateItems(
-			clipboard.items,
-			{ dayDelta, timeDeltaMs },
-			clipboard.positions
+		const { created, movedSources } = await duplicateClipboardEntries(
+			timelineClipboard.entries,
+			{ dayDelta, timeDeltaMs }
 		);
-		if (created.length) {
-			store.setSelection(created);
+
+		if (!created.length) return;
+
+		// If this is a "cut" paste, delete only the sources that actually moved.
+		if (timelineClipboard.mode === "cut" && movedSources.length) {
+			for (const entry of movedSources) {
+				const src = entry.source;
+				if (src.type === "planned") await store.deletePlannedBlock(src.id);
+				else if (src.type === "efficiency")
+					await store.deleteEfficiencyBlock(src.id);
+				else if (src.type === "recorded")
+					await store.deleteRecordedBlock(src.id);
+				else if (src.type === "task") await store.deleteTask(src.id);
+			}
+			// After a successful cut-paste, keep the clipboard but convert it to copy semantics
+			// (mirrors native behavior: you can paste again, but the originals are already gone).
+			timelineClipboard = { ...timelineClipboard, mode: "copy" };
 		}
+
+		store.setSelection(created);
 	}
 
 	function applyDeltaToPosition(
@@ -948,6 +1075,77 @@ export function createTimelineInteractions({
 		}
 
 		return created;
+	}
+
+	async function duplicateClipboardEntries(
+		entries: ClipboardEntry[],
+		delta: { dayDelta: number; timeDeltaMs: number } = {
+			dayDelta: 0,
+			timeDeltaMs: 0,
+		}
+	): Promise<{ created: SelectableItem[]; movedSources: ClipboardEntry[] }> {
+		const created: SelectableItem[] = [];
+		const movedSources: ClipboardEntry[] = [];
+
+		for (const entry of entries) {
+			const basePosition = entry.position;
+			const target = applyDeltaToPosition(basePosition, delta);
+			const dayStart = dayStartMs(target.day);
+			const dayEnd = dayEndInclusiveMs(target.day);
+			if (target.startAt < dayStart || target.endAt > dayEnd) continue;
+
+			if (entry.type === "planned") {
+				const newId = await store.createPlannedBlock(
+					target.day,
+					target.startAt,
+					target.endAt,
+					{
+						taskId: entry.payload.taskId ?? undefined,
+						title: entry.payload.title ?? null,
+					}
+				);
+				created.push({ type: "planned", id: newId });
+				movedSources.push(entry);
+			} else if (entry.type === "efficiency") {
+				const newId = await store.createEfficiencyBlock(
+					target.day,
+					target.startAt,
+					target.endAt,
+					{
+						taskId: entry.payload.taskId ?? null,
+						targetPercent: entry.payload.targetPercent,
+					}
+				);
+				created.push({ type: "efficiency", id: newId });
+				movedSources.push(entry);
+			} else if (entry.type === "recorded") {
+				// Match existing behavior: pasting a recorded block creates a planned block.
+				const newId = await store.createPlannedBlock(
+					target.day,
+					target.startAt,
+					target.endAt,
+					{ taskId: entry.payload.taskId ?? undefined }
+				);
+				created.push({ type: "planned", id: newId });
+				movedSources.push(entry);
+			} else if (entry.type === "task") {
+				const durationMinutes = Math.max(
+					Math.round((target.endAt - target.startAt) / 60000),
+					1
+				);
+				const estimateMinutes =
+					entry.payload.estimateMinutes ?? durationMinutes ?? null;
+				const newId = await store.createTask(entry.payload.title, {
+					dueDay: target.day,
+					dueTime: target.endAt,
+					estimateMinutes,
+				});
+				created.push({ type: "task", id: newId });
+				movedSources.push(entry);
+			}
+		}
+
+		return { created, movedSources };
 	}
 
 	async function duplicateItem(
