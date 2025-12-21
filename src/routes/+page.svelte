@@ -109,7 +109,7 @@
 			const blockLeft = dayIndex * colWidth;
 			const blockRight = (dayIndex + 1) * colWidth;
 			const blockTop = msToPixels(block.startAt);
-			const blockBottom = msToPixels(block.endAt ?? store.simulatedNow);
+			const blockBottom = msToPixels(block.endAt ?? store.nowMs);
 			if (
 				boxesOverlap(box, {
 					left: blockLeft,
@@ -583,6 +583,7 @@
 													id: block.id,
 												})}
 												simulatedNow={store.simulatedNow}
+												nowMs={store.nowMs}
 												timeBlocks={store.timeBlocks}
 												task={store.getTaskForBlock(block.taskId)}
 												selected={store.isSelected({
@@ -703,7 +704,7 @@
 													type: "recorded",
 													id: block.id,
 												})}
-												simulatedNow={store.simulatedNow}
+												nowMs={store.nowMs}
 												task={store.getTaskForBlock(block.taskId)}
 												selected={store.isSelected({
 													type: "recorded",
@@ -840,6 +841,7 @@
 				loading={store.loading}
 				selection={store.selection}
 				simulatedNow={store.simulatedNow}
+				nowMs={store.nowMs}
 				onselect={(item, e) => handleBlockClick(e, item)}
 				onstartrecording={store.startRecording}
 				oncreatetask={store.createTask}

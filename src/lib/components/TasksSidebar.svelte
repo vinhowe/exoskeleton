@@ -31,6 +31,7 @@
 		loading: boolean;
 		selection: SelectableItem[];
 		simulatedNow: number;
+		nowMs: number;
 		onselect: (item: SelectableItem, e: MouseEvent) => void;
 		onstartrecording: (taskId: string) => void;
 		oncreatetask: (title: string) => Promise<string | void>;
@@ -72,6 +73,7 @@
 		loading,
 		selection,
 		simulatedNow,
+		nowMs,
 		onselect,
 		onstartrecording,
 		oncreatetask,
@@ -588,7 +590,7 @@
 						{@const task = getTaskForBlock(block.taskId)}
 						{@const day = msToDay(block.startAt)}
 						{@const startAt = clampToScheduleRange(block.startAt, day)}
-						{@const endAt = clampToScheduleRange(block.endAt ?? simulatedNow, day)}
+						{@const endAt = clampToScheduleRange(block.endAt ?? nowMs, day)}
 						<div class="space-y-2">
 							<div>
 								<label

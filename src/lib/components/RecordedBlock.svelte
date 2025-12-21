@@ -10,7 +10,7 @@
 	type Props = {
 		block: TimeBlockRecord;
 		position: { day: string; startAt: number; endAt: number } | null;
-		simulatedNow: number;
+		nowMs: number;
 		task: Task | null;
 		selected: boolean;
 		previewing: boolean;
@@ -22,7 +22,7 @@
 	let {
 		block,
 		position,
-		simulatedNow,
+		nowMs,
 		task,
 		selected,
 		previewing,
@@ -38,7 +38,7 @@
 		clampToScheduleRange(position?.startAt ?? block.startAt, day),
 	);
 	const endAt = $derived(
-		clampToScheduleRange(position?.endAt ?? block.endAt ?? simulatedNow, day),
+		clampToScheduleRange(position?.endAt ?? block.endAt ?? nowMs, day),
 	);
 	const top = $derived(msToPixels(startAt));
 	const height = $derived(msToPixels(endAt) - top);

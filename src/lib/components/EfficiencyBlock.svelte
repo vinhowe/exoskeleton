@@ -15,6 +15,7 @@
 		block: EfficiencyBlockRecord;
 		position: { day: string; startAt: number; endAt: number } | null;
 		simulatedNow: number;
+		nowMs: number;
 		timeBlocks: TimeBlockRecord[];
 		task: Task | null;
 		selected: boolean;
@@ -28,6 +29,7 @@
 		block,
 		position,
 		simulatedNow,
+		nowMs,
 		timeBlocks,
 		task,
 		selected,
@@ -73,7 +75,8 @@
 		let total = 0;
 		for (const b of timeBlocks) {
 			if (block.taskId && b.taskId !== block.taskId) continue;
-			const bEnd = b.endAt ?? simulatedNow;
+			// Ongoing recordings should use real time, not simulated view time.
+			const bEnd = b.endAt ?? nowMs;
 			total += overlapMs(b.startAt, bEnd, outerStartAt, elapsedEnd);
 		}
 		return total;

@@ -225,10 +225,14 @@ export function createTimelineStore() {
 	// Recording functions
 	async function startRecording(taskId: string) {
 		const id = crypto.randomUUID();
+		// Use real wall-clock time for recordings.
+		// `simulatedNow` is anchored to the first visible day for UI "time-of-day" simulation,
+		// and should not be persisted into recorded time blocks.
+		const startAt = Date.now();
 		await dataLayer.createTimeBlock({
 			id,
 			taskId,
-			startAt: simulatedNow,
+			startAt,
 			endAt: null,
 		});
 		await dataLayer.setLastRecordedTaskId(taskId);
@@ -238,13 +242,13 @@ export function createTimelineStore() {
 
 	async function stopRecording() {
 		if (!activeRecording) return;
-		await dataLayer.stopTimeBlock(activeRecording.id, simulatedNow);
+		await dataLayer.stopTimeBlock(activeRecording.id, Date.now());
 		await loadData();
 	}
 
 	async function finishTask(taskId: string) {
 		await stopRecording();
-		await dataLayer.updateTask(taskId, { finishedAt: simulatedNow });
+		await dataLayer.updateTask(taskId, { finishedAt: Date.now() });
 		await loadData();
 	}
 
@@ -631,7 +635,8 @@ export function createTimelineStore() {
 		for (const b of blocks) {
 			if (b.taskId !== taskId) continue;
 			if (b.startAt >= beforeMs) continue;
-			const endAt = b.endAt ?? simulatedNow;
+			// Ongoing recordings should use real "now" as their effective end.
+			const endAt = b.endAt ?? nowMs;
 			const cappedEnd = Math.min(endAt, beforeMs);
 			const duration = Math.max(0, cappedEnd - b.startAt);
 			totalMs += duration;
@@ -790,6 +795,9 @@ export function createTimelineStore() {
 		},
 		get simulatedNow() {
 			return simulatedNow;
+		},
+		get nowMs() {
+			return nowMs;
 		},
 		get editingItem() {
 			return editingItem;
