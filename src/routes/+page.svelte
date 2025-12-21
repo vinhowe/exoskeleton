@@ -281,8 +281,8 @@
 	const activeRecordingTask = $derived(
 		store.getTaskForBlock(store.activeRecording?.taskId ?? null),
 	);
-	const lastRecordingTask = $derived(
-		store.getTaskForBlock(lastRecording?.taskId ?? null),
+	const recordingContextTask = $derived(
+		store.getTaskForBlock(store.contextTaskId),
 	);
 
 	async function handleRenameRecording(id: string, name: string | null) {
@@ -320,14 +320,15 @@
 			activeRecording={store.activeRecording}
 			{activeRecordingTask}
 			{lastRecording}
-			{lastRecordingTask}
+			{recordingContextTask}
 			{elapsedTime}
-			canRecord={store.canRecord}
+			canStartTaskRecording={store.canStartTaskRecording}
 			ontabchange={(tab) => (activeTab = tab)}
 			onnavigate={store.navigate}
 			ongotoday={store.goToToday}
 			onviewmodechange={store.setViewMode}
 			onplayclick={store.handlePlayClick}
+			onstartunassignedclick={store.handleUnassignedPlayClick}
 			onfinishclick={store.handleFinishClick}
 			onrenamerecording={handleRenameRecording}
 		/>

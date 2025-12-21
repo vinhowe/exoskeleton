@@ -5,6 +5,7 @@
 	import { formatDayHeader } from "$lib/utils/dateFormat";
 	import {
 		Play,
+		Circle,
 		Square,
 		Check,
 		ChevronLeft,
@@ -21,14 +22,15 @@
 		activeRecording: TimeBlockRecord | null;
 		activeRecordingTask: Task | null;
 		lastRecording: TimeBlockRecord | null;
-		lastRecordingTask: Task | null;
+		recordingContextTask: Task | null;
 		elapsedTime: number;
-		canRecord: boolean;
+		canStartTaskRecording: boolean;
 		ontabchange: (tab: AppTab) => void;
 		onnavigate: (direction: -1 | 1) => void;
 		ongotoday: () => void;
 		onviewmodechange: (mode: ViewMode) => void;
 		onplayclick: () => void;
+		onstartunassignedclick: () => void;
 		onfinishclick: () => void;
 		onrenamerecording: (id: string, name: string | null) => void;
 	};
@@ -40,14 +42,15 @@
 		activeRecording,
 		activeRecordingTask,
 		lastRecording,
-		lastRecordingTask,
+		recordingContextTask,
 		elapsedTime,
-		canRecord,
+		canStartTaskRecording,
 		ontabchange = () => {},
 		onnavigate,
 		ongotoday,
 		onviewmodechange,
 		onplayclick,
+		onstartunassignedclick,
 		onfinishclick,
 		onrenamerecording,
 	}: Props = $props();
@@ -216,13 +219,13 @@
 					</div>
 				</div>
 			{:else if lastRecording}
-				{@const color = getTaskColor(lastRecording.taskId)}
+				{@const color = getTaskColor(recordingContextTask?.id ?? null)}
 				<div class="flex flex-col min-w-0">
 					<span
 						class="text-sm font-semibold truncate"
 						style={`color:${color};`}
 					>
-						{lastRecordingTask?.title ?? "No task selected"}
+						{recordingContextTask?.title ?? "No task selected"}
 					</span>
 					{#if lastRecording.name}
 						<span class="text-[11px] text-neutral-200 truncate">
@@ -231,7 +234,16 @@
 					{/if}
 				</div>
 			{:else}
-				<span class="text-xs text-neutral-500">No recent recording</span>
+				{@const color = getTaskColor(recordingContextTask?.id ?? null)}
+				<div class="flex flex-col min-w-0">
+					<span
+						class="text-sm font-semibold truncate"
+						style={`color:${color};`}
+					>
+						{recordingContextTask?.title ?? "No task selected"}
+					</span>
+					<span class="text-xs text-neutral-500">No recent recording</span>
+				</div>
 			{/if}
 		</div>
 
@@ -258,14 +270,23 @@
 				</button>
 			{:else}
 				<button
-					class="p-1.5 transition-colors {canRecord
+					class="p-1.5 transition-colors {canStartTaskRecording
 						? 'bg-neutral-700 hover:bg-neutral-600'
 						: 'bg-neutral-800 text-neutral-600 cursor-not-allowed'}"
 					onclick={onplayclick}
-					disabled={!canRecord}
-					title={canRecord ? "Start recording" : "Select a task to record"}
+					disabled={!canStartTaskRecording}
+					title={canStartTaskRecording
+						? "Start recording (task)"
+						: "Select a task to record"}
 				>
 					<Play size={14} />
+				</button>
+				<button
+					class="p-1.5 bg-neutral-800 hover:bg-neutral-700 transition-colors"
+					onclick={onstartunassignedclick}
+					title="Start unassigned recording"
+				>
+					<Circle size={14} />
 				</button>
 			{/if}
 		</div>

@@ -109,19 +109,25 @@ export function createTimelineStore() {
 			if (editingItem.type === "task") return editingItem.id;
 			if (editingItem.type === "planned") {
 				const block = plannedBlocks.find((b) => b.id === editingItem.id);
-				return block?.taskId ?? null;
+				// If the selected block has no task, fall back to last recorded task.
+				if (block?.taskId) return block.taskId;
 			}
 			if (editingItem.type === "efficiency") {
 				const block = efficiencyBlocks.find((b) => b.id === editingItem.id);
-				return block?.taskId ?? null;
+				// If the selected block has no task, fall back to last recorded task.
+				if (block?.taskId) return block.taskId;
 			}
 			if (editingItem.type === "recorded") {
 				const block = timeBlocks.find((b) => b.id === editingItem.id);
-				return block?.taskId ?? null;
+				// If the selected recording is unassigned, fall back to last recorded task.
+				if (block?.taskId) return block.taskId;
 			}
 		}
 		return appStateData.lastRecordedTaskId;
 	});
+
+	// Whether the "record task" button should be enabled (i.e. we have a task context).
+	const canStartTaskRecording = $derived(contextTaskId !== null);
 
 	const canRecord = $derived(
 		contextTaskId !== null || activeRecording !== null
@@ -236,6 +242,21 @@ export function createTimelineStore() {
 			endAt: null,
 		});
 		await dataLayer.setLastRecordedTaskId(taskId);
+		await loadData();
+		selection = [{ type: "recorded", id }];
+	}
+
+	// Start a recording with no associated task.
+	// IMPORTANT: This must NOT overwrite `lastRecordedTaskId`.
+	async function startUnassignedRecording() {
+		const id = crypto.randomUUID();
+		const startAt = Date.now();
+		await dataLayer.createTimeBlock({
+			id,
+			taskId: null,
+			startAt,
+			endAt: null,
+		});
 		await loadData();
 		selection = [{ type: "recorded", id }];
 	}
@@ -605,6 +626,14 @@ export function createTimelineStore() {
 		}
 	}
 
+	function handleUnassignedPlayClick() {
+		if (activeRecording) {
+			stopRecording();
+		} else {
+			startUnassignedRecording();
+		}
+	}
+
 	function handleFinishClick() {
 		if (activeRecording && activeRecording.taskId) {
 			finishTask(activeRecording.taskId);
@@ -805,6 +834,9 @@ export function createTimelineStore() {
 		get contextTaskId() {
 			return contextTaskId;
 		},
+		get canStartTaskRecording() {
+			return canStartTaskRecording;
+		},
 		get canRecord() {
 			return canRecord;
 		},
@@ -817,6 +849,7 @@ export function createTimelineStore() {
 		setSnapMinutes,
 		toggleSnapMinutes,
 		startRecording,
+		startUnassignedRecording,
 		stopRecording,
 		finishTask,
 		undoFinishTask,
@@ -845,6 +878,7 @@ export function createTimelineStore() {
 		getTaskTimeStatus,
 		getPlannedTimeStatus,
 		handlePlayClick,
+		handleUnassignedPlayClick,
 		handleFinishClick,
 	};
 }
