@@ -63,12 +63,13 @@
 		const colWidth = gridRef.clientWidth / store.viewDays.length;
 
 		for (const block of store.plannedBlocks) {
-			const dayIndex = store.viewDays.indexOf(block.day);
+			const pos = getBlockPosition({ type: "planned", id: block.id });
+			const dayIndex = store.viewDays.indexOf(pos?.day ?? block.day);
 			if (dayIndex === -1) continue;
 			const blockLeft = dayIndex * colWidth;
 			const blockRight = (dayIndex + 1) * colWidth;
-			const blockTop = msToPixels(block.startAt);
-			const blockBottom = msToPixels(block.endAt);
+			const blockTop = msToPixels(pos?.startAt ?? block.startAt);
+			const blockBottom = msToPixels(pos?.endAt ?? block.endAt);
 			if (
 				boxesOverlap(box, {
 					left: blockLeft,

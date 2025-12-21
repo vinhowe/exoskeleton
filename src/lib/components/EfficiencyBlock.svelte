@@ -48,11 +48,12 @@
 		return Math.max(0, end - start);
 	}
 
+	const day = $derived(position?.day ?? block.day);
 	const outerStartAt = $derived(
-		clampToScheduleRange(position?.startAt ?? block.startAt, block.day),
+		clampToScheduleRange(position?.startAt ?? block.startAt, day),
 	);
 	const outerEndAt = $derived(
-		clampToScheduleRange(position?.endAt ?? block.endAt, block.day),
+		clampToScheduleRange(position?.endAt ?? block.endAt, day),
 	);
 	const top = $derived(msToPixels(outerStartAt));
 	const height = $derived(
